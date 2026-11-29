@@ -10,6 +10,7 @@ from polisys.hooks import HookResult
 from polisys.checks.decisions import action_text, has_limit
 from polisys.runtime.trace import audited_failure, emit
 from polisys.llm import today_line
+from polisys.sources.intake.decisions import OWN_TOOLS
 from polisys.sources.intake.prompts import (
     MAX_SAME_DENY, PROVEN_ONLY, REQUEST_CONDITIONS, RETRY_RULE, SKIP_AFTER_CAP, VERIFY_SYSTEM, VERIFY_USER, _json,
     _with_statements,
@@ -241,7 +242,7 @@ class _WriteChecks:
         return res
 
     def _before_tool_call(self, tool: str, args: Dict[str, Any]) -> HookResult:
-        if not self.is_write(tool):
+        if tool in OWN_TOOLS or not self.is_write(tool):  # the layer's own tools are not the agent's writes
             return HookResult()
         stop = self._message_checks(tool, args)
         if stop is not None:

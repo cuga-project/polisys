@@ -22,9 +22,10 @@ from polisys.sources.intake.write_checks import _WriteChecks
 from polisys.sources.intake.message_checks import _MessageChecks
 from polisys.sources.intake.prompts import stated_today
 from polisys.sources.intake.reply import _Reply
+from polisys.sources.intake.decisions import _Decisions
 
 
-class OnlinePolicyIntake(_FoundRules, _Discovery, _WriteChecks, _MessageChecks, _Reply, AgentHooks):
+class OnlinePolicyIntake(_FoundRules, _Discovery, _WriteChecks, _MessageChecks, _Reply, _Decisions, AgentHooks):
     def __init__(
         self,
         model: Callable[[str, str], str],
@@ -146,6 +147,8 @@ class OnlinePolicyIntake(_FoundRules, _Discovery, _WriteChecks, _MessageChecks, 
         self._discovered = False
         self._listed = False
         self.listed: Any = None  # listing.Listed: what the listing read; later reads of it skip the online intake
+        self.listed_items: Any = None  # (source, record) pairs the listing read at the start (decision-table copy check)
+        self.decision_rows: List[Dict[str, Any]] = []  # record_decisions: {record, action, reason}
         self._blocked_once: set = set()  # calls already stopped once (model verdicts and decisions)
         self._message_blocked: set = set()  # (check, call) pairs a message check stopped once; apart from the set above
         self.own_ids: set = set()  # values first shown by the result of a write that sent a long text (own_message_undo)

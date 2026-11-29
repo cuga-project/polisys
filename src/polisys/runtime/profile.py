@@ -164,6 +164,9 @@ class Organizers:
     sop_tracker: SopTracker = field(default_factory=SopTracker)
     navigator: Navigator = field(default_factory=Navigator)
     requirements_tracker: RequirementsTracker = field(default_factory=RequirementsTracker)
+    # record_decisions: a tool for the agent, one row per candidate record (ID copied from the data, act or skip, why);
+    # sources/intake/decisions.py. Needs sources.data and sources.listing (the copy check reads the listed records).
+    decision_table: Literal["off", "on"] = "off"
 
 
 @dataclass
