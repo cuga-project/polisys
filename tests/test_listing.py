@@ -2,9 +2,16 @@
 
 import json
 import re
+import threading
 
+import pytest
+
+from polisys.runtime.context import RuntimeWiringError
+from polisys.runtime.profile import PolicyConfigError
 from polisys.sources import listing as L
 from polisys.sources.intake.online_intake import OnlinePolicyIntake
+
+from .test_runtime_assembly import CTX, build, config
 
 NOTE = {"id": "m1", "subject": "Refund handling", "body": "Refunds over 300 need a manager's approval."}
 CHAT = {"id": "m2", "subject": "Lunch", "body": "Pizza on Friday."}
@@ -115,3 +122,65 @@ def test_listing_data_keeps_corrections_for_the_brief_and_not_for_extraction():
     off = Model({"Refund handling": "rule", "Correction": "correction"})
     _hooks(off, {"slack": [CORR]})
     assert any("35,000" in u for u in off.extracted)  # without the flag a correction is not sorted out as data
+
+
+# -- sources.listing_wait ------------------------------------------------------------------------------------------------
+
+
+class Gated(Model):
+    """A model that answers only after ``gate`` is set (a slow listing)."""
+
+    def __init__(self, labels, gate):
+        super().__init__(labels)
+        self.gate = gate
+
+    def __call__(self, system, user):
+        self.gate.wait(10)
+        return super().__call__(system, user)
+
+
+def test_listing_wait_gives_the_first_model_call_the_rules_of_the_listing():
+    hooks = OnlinePolicyIntake(
+        Model({"Refund handling": "rule"}),
+        verify_writes=False,
+        check_reply=False,
+        listing=lambda: {"gmail": [NOTE, CHAT]},
+        listing_wait=10,
+    )
+    hooks.on_user_message("process the refunds", None)  # no _drain here: the request itself waited
+    assert hooks.pending == []
+    waited = [r for r in hooks.records if r.get("outcome") == "listing_wait"]
+    assert len(waited) == 1 and waited[0]["still_pending"] == 0
+    assert hooks.found_policy_text() == "Company policies found in the data:\n1. [t] S"
+    assert "1. [t] S" in hooks.before_llm_call(None).message
+
+
+def test_listing_wait_ends_at_its_limit_and_without_it_the_listing_runs_in_the_background():
+    for wait_s in (0.05, 0):
+        gate = threading.Event()
+        hooks = OnlinePolicyIntake(
+            Gated({"Refund handling": "rule"}, gate),
+            verify_writes=False,
+            check_reply=False,
+            listing=lambda: {"gmail": [NOTE]},
+            listing_wait=wait_s,
+        )
+        hooks.on_user_message("process the refunds", None)
+        waited = [r for r in hooks.records if r.get("outcome") == "listing_wait"]
+        assert [r["still_pending"] for r in waited] == ([1] if wait_s else [])  # the wait is recorded with what is left
+        assert len(hooks.pending) == 1 and hooks.found_policy_text() == ""
+        gate.set()
+        hooks._drain(10)
+        assert hooks.found_policy_text().endswith("\n1. [t] S")  # the rules still arrive, at a later model call
+
+
+def test_listing_wait_is_a_profile_key_that_needs_the_listing():
+    intake = lambda sources: next(  # noqa: E731
+        h for h in build(config({"compile": "m/i"}, sources=sources), None, CTX)[0].hooks
+        if type(h).__name__ == "OnlinePolicyIntake"
+    )
+    assert intake({"data": True}).listing_wait == 0
+    with pytest.raises(RuntimeWiringError, match="nothing reads it"):
+        intake({"data": True, "listing_wait": 30})
+    with pytest.raises(PolicyConfigError, match="0 or more"):
+        config(sources={"data": True, "listing": True, "listing_wait": -1})

@@ -84,6 +84,9 @@ class Sources:
     # (sources/listing.py, world_map). Built by code from the listing; no rule and no instruction.
     data_map: bool = False
     request: bool = False  # the user's request is read as a source of requirements
+    # Seconds the request waits for the listing and the extraction of its rule records before the agent's first model
+    # call; 0: they run in the background and the rules reach the agent at a later call. Needs sources.listing.
+    listing_wait: Count = 0
 
 
 @dataclass

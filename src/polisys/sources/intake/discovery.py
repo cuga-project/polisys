@@ -130,6 +130,11 @@ class _Discovery:
         if self.listing is not None and not self._listed:
             self._listed = True
             self._run_listing()
+            if self.listing_wait > 0:  # the first model call sees the rules of the listing (sources.listing_wait)
+                t0 = time.monotonic()
+                self._drain(self.listing_wait)
+                self.records.append({"hook": "on_user_message", "outcome": "listing_wait",
+                                     "ms": round((time.monotonic() - t0) * 1000), "still_pending": len(self.pending)})
         return HookResult()
 
     def _run_listing(self) -> None:
