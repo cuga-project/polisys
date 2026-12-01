@@ -127,14 +127,17 @@ def test_minimal_fix_asks_for_the_smallest_change_in_the_follow_up():
     assert "smallest change" not in plain and "smallest change" in small and small.endswith("Then reply again.")
 
 
-def test_check_values_shows_the_values_that_the_write_tools_of_the_run_accept():
-    allowed = {"post_message": {"kind": ["summary", "alert"]}, "send_email": {"format": ["plain", "html"]}}
+def test_check_values_shows_for_each_argument_a_write_passed_the_accepted_values_or_its_description():
+    allowed = {"post_message": {"kind": ["summary", "alert"], "tone": "One of: formal, casual.", "channel": ["a", "b"]},
+               "send_email": {"format": ["plain", "html"]}}
     h, seen, _ = _review({"complete": True}, check_values=True, allowed_values=lambda tool: allowed.get(tool, {}))
-    h.after_tool_call("post_message", {"kind": "alert"}, {"ok": True})
+    h.after_tool_call("post_message", {"kind": "alert", "tone": "casual"}, {"ok": True})
     h.before_reply("Done.")
     system, user = seen[0]
     assert "other than the one the request states" in system
-    assert "- post_message.kind: summary, alert" in user and "send_email.format" not in user  # only tools that were called
+    assert "- post_message.kind: summary, alert" in user and "- post_message.tone: One of: formal, casual." in user
+    assert "post_message.channel" not in user  # an argument no call passed
+    assert "send_email.format" not in user  # a tool that was not called
 
 
 def test_offered_steps_keeps_a_step_only_with_a_sentence_copied_from_the_reply():

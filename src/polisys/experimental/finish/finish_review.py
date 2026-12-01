@@ -14,7 +14,7 @@ Five options, each off by default (with all off, the prompts and the filter are 
 | ``show_data`` | the log holds the full arguments and result of each write and the result of each read (cut to a budget), so the model checks against the data and not against names alone |
 | ``bind_quote`` | each item also copies the words of its request sentence that name the thing the item is about; code drops an item whose words are not in its sentence |
 | ``minimal_fix`` | the follow-up asks for the smallest change, with no new record and no further message unless the request asks |
-| ``check_values`` | the model also lists a write whose value differs from the value the request states in its own words; with ``allowed_values`` it sees the values each tool accepts |
+| ``check_values`` | the model also lists a write whose value differs from the value the request states in its own words; with ``allowed_values`` it sees, for each argument a write of the run passed, the values the tool accepts (a list) or the argument's description (a text) |
 | ``offered_steps`` | the model also lists a step the final reply itself leaves undone or offers to the user (for runs where the agent must not ask the user); code keeps it only with a copied reply sentence of 4+ words |"""
 from __future__ import annotations
 
@@ -48,7 +48,9 @@ BIND_QUOTE = ("\nThe request sentence of an item must itself ask for the thing t
 CHECK_VALUES = ("\nAlso list a write that was made with a value other than the one the request states in its own words (a "
                 "type, a status, a category, a name or a text), when the tool accepts the value the request states. Copy "
                 "the request sentence and name the argument, the value used and the value the request states. A value "
-                "the request does not state is never an item, and an argument the request does not mention is not checked.")
+                "the request does not state is never an item, and an argument the request does not mention is not checked. "
+                "When the request names the action with a word that is itself one of the values a tool accepts (the request "
+                "says to remind someone and the tool accepts 'reminder'), that value is the one the request states.")
 
 OFFERED_STEPS = ("\nThe agent works alone and must not ask the user. So also list a step that the final reply itself says is "
                  "not done yet, offers to do, or leaves to the user. For such an item give \"reply_sentence\": the sentence "
@@ -91,7 +93,7 @@ class FinishReviewHooks(AgentHooks):
                  audit: Optional[Callable[[Dict[str, Any]], None]] = None, policy_fn: Optional[Callable[[], str]] = None,
                  keep_skips: bool = False, narrow: bool = False, show_data: bool = False, bind_quote: bool = False,
                  minimal_fix: bool = False, check_values: bool = False, offered_steps: bool = False,
-                 allowed_values: Optional[Callable[[str], Dict[str, List[str]]]] = None, data_chars: int = 60000):
+                 allowed_values: Optional[Callable[[str], Dict[str, Any]]] = None, data_chars: int = 60000):
         self.request, self.model, self.is_write, self.audit = request or "", model, is_write, audit
         self.policy_fn = policy_fn  # the company policy shown to the agent (rules in force, rules not to follow)
         self.actions: List[str] = []
@@ -103,9 +105,10 @@ class FinishReviewHooks(AgentHooks):
         self.minimal_fix = minimal_fix  # the follow-up asks for the smallest change
         self.check_values = check_values  # also: a write whose value differs from the one the request states
         self.offered_steps = offered_steps  # also: a step the final reply leaves undone or offers to the user
-        self.allowed_values = allowed_values  # tool name -> {argument: the values the tool accepts}, for check_values
+        # for check_values: tool name -> {argument: the list of values the tool accepts, or the argument's description}
+        self.allowed_values = allowed_values
         self.data_chars = data_chars  # budget of the log under show_data; the oldest read results are cut first
-        self.tools_used: List[str] = []
+        self.args_used: Dict[str, List[str]] = {}  # write tool -> the arguments its calls passed, in first-use order
         self.done = False
 
     def _log(self, **e: Any) -> None:
@@ -122,8 +125,8 @@ class FinishReviewHooks(AgentHooks):
                     self.decisions[str(row["record"]).strip()] = {"action": str(row.get("action") or ""),
                                                                   "reason": str(row.get("reason") or "")[:200]}
         if self.is_write(tool):
-            if tool not in self.tools_used:
-                self.tools_used.append(tool)
+            used = self.args_used.setdefault(tool, [])
+            used.extend(a for a in (args if isinstance(args, dict) else {}) if a not in used)
             if self.show_data:
                 self.actions.append(f"- {tool}({json.dumps(args, default=str)[:3000]}) -> {_text(result)[:2000]}")
             else:
@@ -151,17 +154,21 @@ class FinishReviewHooks(AgentHooks):
         return "\n".join(rows) or "(none)"
 
     def _allowed_text(self) -> str:
-        """Per write tool of the run, the arguments that accept a fixed list of values."""
+        """Per write tool of the run, for each argument its calls passed: the values the tool accepts, or the argument's
+        description when the host gives a text."""
         if not self.allowed_values:
             return ""
         lines = []
-        for tool in self.tools_used:
+        for tool, used in self.args_used.items():
             try:
-                args = self.allowed_values(tool) or {}
+                known = self.allowed_values(tool) or {}
             except Exception:
-                args = {}
-            for arg, values in args.items():
-                if values:
+                known = {}
+            for arg in used:
+                values = known.get(arg)
+                if isinstance(values, str) and values.strip():
+                    lines.append(f"- {tool}.{arg}: {' '.join(values.split())[:300]}")
+                elif isinstance(values, (list, tuple)) and values:
                     lines.append(f"- {tool}.{arg}: {', '.join(str(v) for v in list(values)[:40])}")
         return "\n".join(lines)
 
@@ -191,7 +198,7 @@ class FinishReviewHooks(AgentHooks):
             system += CHECK_VALUES
             allowed = self._allowed_text()
             if allowed:
-                user += "\n\nValues the tools accept:\n" + allowed
+                user += "\n\nArguments of the writes, with the values the tool accepts or its description:\n" + allowed
         if self.offered_steps:
             system = system.replace(item_field, item_field + OFFERED_STEPS_FIELD) + OFFERED_STEPS
         if self.keep_skips:
