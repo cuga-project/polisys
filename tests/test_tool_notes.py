@@ -4,7 +4,15 @@ import json
 
 from langchain_core.tools import StructuredTool
 
-from polisys.experimental.guidance.tool_notes import HEADER, ToolNotes, build_notes, check_notes, describe, note_kind, quoted_in
+from polisys.experimental.guidance.tool_notes import (
+    HEADER,
+    ToolNotes,
+    build_notes,
+    check_notes,
+    describe,
+    note_kind,
+    quoted_in,
+)
 from tests.test_runtime_assembly import build, config
 from polisys.runtime.assembly import RunContext
 
@@ -86,7 +94,10 @@ def test_a_note_only_helps_each_kind_is_kept_only_with_the_tool_or_argument_it_p
         GOOD,
         SIZE,
         TELL,
-        {**GOOD, "fix_tool": ""},  # a condition with nothing that fixes it is a restriction: the policy text has it already
+        {
+            **GOOD,
+            "fix_tool": "",
+        },  # a condition with nothing that fixes it is a restriction: the policy text has it already
         {**GOOD, "fix_tool": "call_the_manager"},
         {**GOOD, "fix_tool": "find_carrier"},  # a tool that only reads checks the condition; it cannot make it true
         {**SIZE, "argument": "weight"},
@@ -141,8 +152,35 @@ def test_the_notes_are_cached_by_policy_text_and_tool_set(tmp_path):
     assert len(calls) == 2 and other["notes"] == []
 
 
+def test_a_large_tool_set_is_written_in_batches_and_a_note_outside_its_batch_is_dropped(tmp_path):
+    seen = []
+
+    def model(system, user):
+        seen.append(user)
+        listed = user.split("OTHER TOOLS")[0]
+        if "release_shipment" in listed.split("TOOLS (with their arguments):")[1]:
+            return json.dumps(
+                {"notes": [GOOD]}
+            )  # its remedy, add_carrier, is in the other batch: named there by name only
+        return json.dumps({"notes": [SIZE]})  # a note for a tool of the other batch
+
+    model.model_name = "fake"
+    data = build_notes(POLICY, SPECS, model, cache_dir=str(tmp_path), batch_tools=1)
+    assert len(seen) == 3 and data["batches"] == 3
+    assert all("OTHER TOOLS of the run (names only):" in u for u in seen)
+    assert [n["tool"] for n in data["notes"]] == ["release_shipment"] and data["notes"][0]["ref"] == "add_carrier"
+    assert [d["why"] for d in data["dropped"]] == ["tool outside the batch"] * 2
+    whole = build_notes(POLICY, SPECS, fake_model([GOOD]), cache_dir=str(tmp_path))  # no batches: its own cache entry
+    assert not whole["cached"] and "batches" not in whole
+    assert build_notes(POLICY, SPECS, model, cache_dir=str(tmp_path), batch_tools=1)["cached"] and len(seen) == 3
+    one_call = build_notes(POLICY, SPECS, fake_model([GOOD]), batch_tools=5)  # fewer tools than a batch: one call
+    assert "batches" not in one_call and len(one_call["notes"]) == 1
+
+
 def test_the_notes_go_into_the_description_of_their_tool_only():
-    tools = [StructuredTool.from_function(func=lambda **k: "", name=s["name"], description=s["description"]) for s in SPECS]
+    tools = [
+        StructuredTool.from_function(func=lambda **k: "", name=s["name"], description=s["description"]) for s in SPECS
+    ]
     notes = ToolNotes(lambda: build_notes(POLICY, SPECS, fake_model([GOOD])))
     release, add, _find = notes.wrap_tools(tools)
     assert HEADER in release.description and "Before calling: Check that the carrier" in release.description
@@ -169,11 +207,15 @@ def test_show_keeps_only_the_kinds_asked_for_and_a_conflict_is_a_kind_of_its_own
 
 
 def test_the_record_counts_the_notes_shown_and_the_notes_written():
-    tools = [StructuredTool.from_function(func=lambda **k: "", name=s["name"], description=s["description"]) for s in SPECS]
+    tools = [
+        StructuredTool.from_function(func=lambda **k: "", name=s["name"], description=s["description"]) for s in SPECS
+    ]
     notes = ToolNotes(lambda: build_notes(POLICY, SPECS, fake_model([GOOD])), ["values"])
     notes.wrap_tools(tools)
     rec = notes.records[0]
-    assert rec["written"] >= rec["notes"] and rec["notes"] == sum(1 for n in notes.data["notes"] if note_kind(n) == "values")
+    assert rec["written"] >= rec["notes"] and rec["notes"] == sum(
+        1 for n in notes.data["notes"] if note_kind(n) == "values"
+    )
 
 
 def test_an_empty_show_list_is_refused_when_the_notes_are_on():
@@ -233,7 +275,9 @@ def test_the_tool_list_of_a_prompt_gives_each_argument_with_its_allowed_values()
     spec = {
         "name": "set_size",
         "description": "Set the size.",
-        "inputSchema": {"properties": {"size": {"description": "Label size", "enum": ["small", "medium"]}}, "required": ["size"]},
+        "inputSchema": {
+            "properties": {"size": {"description": "Label size", "enum": ["small", "medium"]}},
+            "required": ["size"],
+        },
     }
     assert tool_lines([spec]) == "- set_size: Set the size.\n    size (required): Label size; allowed: small, medium"
-

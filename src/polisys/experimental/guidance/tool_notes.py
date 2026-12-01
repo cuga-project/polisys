@@ -18,6 +18,10 @@ A conflict of lists (the policy's allowed values for an argument differ from the
 list of its own and written by code, only with ``authority.value_lists: tool`` and only when a value of the tool's list is
 missing from the quoted policy list: the note then says that the tool's list is the one in force.
 
+With ``batch_tools`` the notes of a large tool set are written in several model calls, one per batch of tools: each call
+gets the policy, its batch with arguments, and the names of the other tools (a remedy or a next step may be one of them),
+and writes notes only for the tools of its batch. One call for many tools can come back empty or cut.
+
 The notes of a policy text and tool set are cached on disk (``cache_dir``), so every run under the same policy gets the same
 notes. Nothing here reads a task, a request or a grader.
 """
@@ -54,6 +58,8 @@ class Settings:
     show: List[Literal["before", "values", "after", "conflict"]] = field(
         default_factory=lambda: ["before", "values", "after", "conflict"]
     )
+    # Write the notes in batches of this many tools, one model call per batch; None: one call for the whole tool set.
+    batch_tools: Optional[int] = None
 
 
 PROMPT_VERSION = "5"
@@ -86,6 +92,11 @@ Rules:
 - One or two sentences per note, addressed to the assistant ("Check ...", "Pass ..."). A note says what to do. It does not say "halt", "stop", "do not" or "only".
 
 Return {{"notes": [{{"tool": "<name>", "kind": "before|values|after", "text": "<note>", "quote": "<policy text>", "fix_tool": "<before only>", "argument": "<values only>", "then_tool": "<after only>", "inferred": false}}], "conflicts": [{{"tool": "<name>", "argument": "<argument>", "quote": "<the policy's list of allowed values>"}}]}}"""
+
+OTHER_TOOLS = (
+    "\n\nOTHER TOOLS of the run (names only): {names}\nWrite notes only for the tools listed above with their arguments. "
+    '"fix_tool" and "then_tool" may name any tool, listed above or here.'
+)
 
 CONFLICT = (
     "The tool accepts these values for {argument}: {values}. The policy text lists other values for it. The tool's list is "
@@ -229,10 +240,18 @@ def check_notes(
     return kept, dropped
 
 
-def cache_key(policy_text: str, tool_names: List[str], model_name: str, unmet: str, value_lists: str = "policy") -> str:
-    blob = json.dumps(
-        [PROMPT_VERSION, policy_text, sorted(tool_names), model_name, unmet, value_lists], ensure_ascii=False
-    )
+def cache_key(
+    policy_text: str,
+    tool_names: List[str],
+    model_name: str,
+    unmet: str,
+    value_lists: str = "policy",
+    batch_tools: Optional[int] = None,
+) -> str:
+    parts: List[Any] = [PROMPT_VERSION, policy_text, sorted(tool_names), model_name, unmet, value_lists]
+    if batch_tools:  # notes written in batches are another answer; without batches the key is the old one
+        parts.append(f"batch:{batch_tools}")
+    blob = json.dumps(parts, ensure_ascii=False)
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:24]
 
 
@@ -243,27 +262,52 @@ def build_notes(
     unmet: str = "as_stated",
     cache_dir: Optional[str] = None,
     value_lists: str = "policy",
+    batch_tools: Optional[int] = None,
 ) -> Dict[str, Any]:
     """``{"notes": [Note as dict], "dropped": [...], "cached": bool}`` for this policy text and tool set. With a cache folder,
-    a second caller waits for the first one's file instead of asking the model again, so parallel runs share one answer."""
+    a second caller waits for the first one's file instead of asking the model again, so parallel runs share one answer.
+    With ``batch_tools`` and more tools than that, one model call per batch of tools (at most 6 at a time); a note for a
+    tool outside its batch is dropped, and a batch with no list of notes fails the whole build."""
     names = [s["name"] for s in tool_specs]
     path = None
     if cache_dir:
         folder = Path(cache_dir).expanduser()
         folder.mkdir(parents=True, exist_ok=True)
-        key = cache_key(policy_text, names, getattr(model, "model_name", ""), unmet, value_lists)
+        key = cache_key(policy_text, names, getattr(model, "model_name", ""), unmet, value_lists, batch_tools)
         path = folder / f"{key}.json"
 
-    def make() -> Dict[str, Any]:
-        user = USER.format(policy=policy_text, tools=tool_lines(tool_specs))
+    def ask(group: List[Dict[str, Any]]) -> Dict[str, Any]:
+        user = USER.format(policy=policy_text, tools=tool_lines(group))
+        own = {s["name"] for s in group}
+        if len(own) < len(names):
+            user += OTHER_TOOLS.format(names=", ".join(n for n in names if n not in own))
         for _ in range(2):  # an answer cut at the token limit is not "no notes": ask once more, then fail
             reply = parse_json(model(SYSTEM, user))
             if isinstance(reply.get("notes"), list):
-                kept, dropped = check_notes(
-                    reply["notes"], policy_text, tool_specs, unmet, value_lists, reply.get("conflicts")
-                )
-                return {"notes": [asdict(n) for n in kept], "dropped": dropped, "cached": False}
+                listed = [n for n in reply["notes"] if not isinstance(n, dict) or n.get("tool") in own]
+                outside = [n for n in reply["notes"] if isinstance(n, dict) and n.get("tool") not in own]
+                conflicts = [c for c in reply.get("conflicts") or [] if isinstance(c, dict) and c.get("tool") in own]
+                kept, dropped = check_notes(listed, policy_text, tool_specs, unmet, value_lists, conflicts)
+                dropped = list(dropped) + [
+                    {"tool": str(n.get("tool")), "why": "tool outside the batch"} for n in outside
+                ]
+                return {"notes": [asdict(n) for n in kept], "dropped": dropped}
         raise NotesError("the model's answer holds no list of notes (cut at the token limit, or not JSON)")
+
+    def make() -> Dict[str, Any]:
+        if not batch_tools or len(tool_specs) <= batch_tools:
+            return {**ask(tool_specs), "cached": False}
+        groups = [tool_specs[i : i + batch_tools] for i in range(0, len(tool_specs), batch_tools)]
+        from concurrent.futures import ThreadPoolExecutor
+
+        with ThreadPoolExecutor(max_workers=min(len(groups), 6)) as pool:
+            parts = list(pool.map(ask, groups))  # in the order of the tools; an error in one batch is raised here
+        return {
+            "notes": [n for p in parts for n in p["notes"]],
+            "dropped": [d for p in parts for d in p["dropped"]],
+            "cached": False,
+            "batches": len(groups),
+        }
 
     if path is None:
         return make()
@@ -329,7 +373,11 @@ class ToolNotes:
             except Exception as exc:  # the run goes on without notes, and the audit says so: never a silent empty arm
                 self.data = {"notes": [], "dropped": []}
                 self.records.append(
-                    {"component": "tool_notes", "outcome": "notes_failed", "reason": f"{type(exc).__name__}: {exc}"[:200]}
+                    {
+                        "component": "tool_notes",
+                        "outcome": "notes_failed",
+                        "reason": f"{type(exc).__name__}: {exc}"[:200],
+                    }
                 )
             self.text = describe(self.data.get("notes") or [], self.show)
         shown = [t for t in tools if self.text.get(getattr(t, "name", ""))]
@@ -368,5 +416,7 @@ def build(a: Assembly) -> Optional[Piece]:
     model = a.own_model("tool_notes", cfg.model, timeout=300, max_tokens=24000)
     text = a.policy_text("tool_notes")
     lists = a.cfg.authority.value_lists
-    notes = ToolNotes(lambda: build_notes(text, specs, model, cfg.unmet, cfg.cache_dir, lists), list(cfg.show))
+    notes = ToolNotes(
+        lambda: build_notes(text, specs, model, cfg.unmet, cfg.cache_dir, lists, cfg.batch_tools), list(cfg.show)
+    )
     return Piece(wrap_tools=notes.wrap_tools, target=notes)
