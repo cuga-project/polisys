@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional
 from polisys.hooks import HookResult
 from polisys.experimental.checks.guard_code import flatten_records
 from polisys.values import _walk
+from polisys.sources.intake.decisions import OWN_TOOLS
 from polisys.sources.intake.prompts import (
     CHANGE_QUERIES, DISCOVERY_QUERIES, ID_KEYS, MAX_BATCH_CHARS, MAX_DETECT_RECORDS, MAX_RECORD_CHARS, MIN_TEXT_CHARS,
     OWN_TEXT_CHARS, POLICY_WORDS, REQUEST_POLICY, _dicts, _norm_text, _strings,
@@ -145,6 +146,7 @@ class _Discovery:
             self.records.append({"hook": "on_user_message", "outcome": "listing_error", "reason": str(exc)[:200]})
             return
         self.listed = L.Listed(items)
+        self.listed_items = items
         if self.data_map:
             self.world_map = L.world_map(by_source)
             self.records.append({"hook": "on_user_message", "outcome": "data_map", "lines": len(self.world_map),
@@ -222,6 +224,8 @@ class _Discovery:
         self.store.add(tool, result)
 
     def after_tool_call(self, tool: str, args: Dict[str, Any], result: Any) -> HookResult:
+        if tool in OWN_TOOLS:  # the layer's own tools: not a write and not a source of rules
+            return HookResult(message=self._tool_notes())
         if isinstance(result, str):
             try:
                 result = json.loads(result)

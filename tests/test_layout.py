@@ -72,6 +72,7 @@ PACKAGE_IMPORTS_THE_REST = {
 }
 FRAMEWORK_OUTSIDE_HOSTS = {
     ("experimental.guidance.procedure_store", "langchain_core"),
+    ("sources.intake.decisions", "langchain_core"),  # the record_decisions tool; open: build agent tools in hosts/
     ("experimental.organizers.sop_navigator", "langchain_core"),
 }
 CORE_IMPORTS_EXPERIMENTAL = {

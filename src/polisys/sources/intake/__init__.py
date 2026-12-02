@@ -90,6 +90,10 @@ def build(a: Assembly) -> Piece:
         voice=a.cfg.followups.voice,
         evidence=a.cfg.followups.evidence,
     )
+    if a.cfg.organizers.decision_table == "on":
+        from polisys.sources.intake.decisions import DECISIONS_NOTE
+
+        return Piece(hooks=[hook], tools=[hook.decisions_tool()], system_note=DECISIONS_NOTE)
     return Piece(hooks=[hook])
 
 _PARTS = ("prompts", "found_rules", "discovery", "write_checks", "message_checks", "reply", "online_intake")

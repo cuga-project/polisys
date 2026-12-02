@@ -239,6 +239,12 @@ def _every_setting_has_a_reader(a: Assembly) -> None:
         ("checkers.unasked_report", checkers.unasked_report != "off", data, "sources.data"),
         ("checkers.own_message_undo", checkers.own_message_undo != "off", data, "sources.data"),
         (
+            "organizers.decision_table",
+            cfg.organizers.decision_table == "on",
+            data and cfg.sources.listing,
+            "sources.data with sources.listing",
+        ),
+        (
             "checkers.verifier.request_conditions",
             checkers.verifier.request_conditions,
             data and checkers.verifier.mode == "on",

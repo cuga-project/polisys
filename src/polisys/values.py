@@ -113,3 +113,26 @@ def _when(when: Optional[Dict[str, List[Any]]], args: Dict[str, Any]) -> bool:
         else norm(args.get(k)) in {norm(v) for v in _values(vals)}
         for k, vals in when.items()
     )
+
+
+_WORD = re.compile(r"[a-z0-9]+(?:[._@'-][a-z0-9]+)*")
+EVIDENCE_WORDS = 3  # a quote of the request, a rule or the data has at least this many words
+SHORT_VALUE_CHARS = 6  # a quote of one word (an ID or a value) has at least this many characters
+
+
+def words(text: Any) -> List[str]:
+    """Lower-case words. JSON escapes (a line break written as \\n inside a JSON string) count as spaces."""
+    s = str(text or "").replace("\\n", " ").replace("\\t", " ").replace("\\r", " ").replace('\\"', '"')
+    return _WORD.findall(s.lower())
+
+
+def copied(quote: Any, source: str, min_words: int = EVIDENCE_WORDS) -> bool:
+    """The quote's words appear in the source in the same order, as whole words. A quote of fewer than ``min_words``
+    words counts only when it is one value of at least SHORT_VALUE_CHARS characters."""
+    q = words(quote)
+    if not q:
+        return False
+    if len(q) < min_words and not (len(q) == 1 and len(q[0]) >= SHORT_VALUE_CHARS):
+        return False
+    s = " " + " ".join(words(source)) + " "
+    return (" " + " ".join(q) + " ") in s
