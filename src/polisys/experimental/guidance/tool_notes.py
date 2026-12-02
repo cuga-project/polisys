@@ -267,7 +267,11 @@ def build_notes(
     """``{"notes": [Note as dict], "dropped": [...], "cached": bool}`` for this policy text and tool set. With a cache folder,
     a second caller waits for the first one's file instead of asking the model again, so parallel runs share one answer.
     With ``batch_tools`` and more tools than that, one model call per batch of tools (at most 6 at a time); a note for a
-    tool outside its batch is dropped, and a batch with no list of notes fails the whole build."""
+    tool outside its batch is dropped, and a batch with no list of notes fails the whole build, which is then not cached.
+    The trace counts the tokens of a call as the change of the model's shared counter, so with batches in parallel its
+    token sums are too high; the cost record is not affected."""
+    if batch_tools is not None and batch_tools < 1:
+        raise ValueError(f"batch_tools must be 1 or more, not {batch_tools}")
     names = [s["name"] for s in tool_specs]
     path = None
     if cache_dir:
@@ -277,19 +281,32 @@ def build_notes(
         path = folder / f"{key}.json"
 
     def ask(group: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """One model call for ``group``. For the whole tool set the prompt and the checks are those of a run without
+        batches: the answer goes to ``check_notes`` as it is."""
+        batch = group is not tool_specs
         user = USER.format(policy=policy_text, tools=tool_lines(group))
         own = {s["name"] for s in group}
-        if len(own) < len(names):
-            user += OTHER_TOOLS.format(names=", ".join(n for n in names if n not in own))
+        others = [n for n in names if n not in own]
+        if batch and others:
+            user += OTHER_TOOLS.format(names=", ".join(others))
+
+        def mine(item: Any) -> bool:  # an item that is no object is left to check_notes, which passes over it
+            return not isinstance(item, dict) or str(item.get("tool") or "") in own
+
         for _ in range(2):  # an answer cut at the token limit is not "no notes": ask once more, then fail
             reply = parse_json(model(SYSTEM, user))
-            if isinstance(reply.get("notes"), list):
-                listed = [n for n in reply["notes"] if not isinstance(n, dict) or n.get("tool") in own]
-                outside = [n for n in reply["notes"] if isinstance(n, dict) and n.get("tool") not in own]
-                conflicts = [c for c in reply.get("conflicts") or [] if isinstance(c, dict) and c.get("tool") in own]
-                kept, dropped = check_notes(listed, policy_text, tool_specs, unmet, value_lists, conflicts)
+            raw, conflicts = reply.get("notes"), reply.get("conflicts")
+            if isinstance(raw, list):
+                outside: List[Dict[str, Any]] = []
+                if batch:
+                    outside = [n for n in raw if not mine(n)]
+                    raw = [n for n in raw if mine(n)]
+                    if isinstance(conflicts, list):
+                        outside += [c for c in conflicts if not mine(c)]
+                        conflicts = [c for c in conflicts if mine(c)]
+                kept, dropped = check_notes(raw, policy_text, tool_specs, unmet, value_lists, conflicts)
                 dropped = list(dropped) + [
-                    {"tool": str(n.get("tool")), "why": "tool outside the batch"} for n in outside
+                    {"tool": str(n.get("tool") or ""), "why": "tool outside the batch"} for n in outside
                 ]
                 return {"notes": [asdict(n) for n in kept], "dropped": dropped}
         raise NotesError("the model's answer holds no list of notes (cut at the token limit, or not JSON)")
@@ -410,6 +427,8 @@ def build(a: Assembly) -> Optional[Piece]:
     cfg = a.cfg.notes.tool_notes
     if not cfg.show:
         raise a.fail("tool_notes", "notes.tool_notes is on with no kind of note to show")
+    if cfg.batch_tools is not None and cfg.batch_tools < 1:
+        raise a.fail("tool_notes", f"notes.tool_notes.batch_tools must be 1 or more, not {cfg.batch_tools}")
     specs = a.run_tool_specs()
     if not specs:
         raise a.fail("tool_notes", "notes.tool_notes needs RunContext.tool_specs (the tools of the run)")
