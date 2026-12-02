@@ -50,13 +50,19 @@ CHECK_VALUES = ("\nAlso list a write that was made with a value other than the o
                 "the request sentence and name the argument, the value used and the value the request states. A value "
                 "the request does not state is never an item, and an argument the request does not mention is not checked. "
                 "When the request names the action with a word that is itself one of the values a tool accepts (the request "
-                "says to remind someone and the tool accepts 'reminder'), that value is the one the request states.")
+                "says to inspect a machine and the tool accepts 'inspection'), that value is the one the request states.")
 
 OFFERED_STEPS = ("\nThe agent works alone and must not ask the user. So also list a step that the final reply itself says is "
                  "not done yet, offers to do, or leaves to the user. For such an item give \"reply_sentence\": the sentence "
                  "of the final reply that says so, copied exactly, and set \"request_sentence\" to null. A step the reply "
                  "says is blocked, forbidden by the policy, or impossible with the data is not such an item.")
 OFFERED_STEPS_FIELD = ', "reply_sentence": "for a step the final reply leaves undone: that sentence of the reply, copied exactly, else null"'
+
+RECORD_FIELD = ', "record": "the id of the record this item is about, copied exactly from the actions, or null"'
+
+# with check_values and without minimal_fix: the follow-up's "do not repeat" must not stop the correction of a value
+FIX_VALUE = (" An item about a wrong value is the exception: correct that value in the record that holds it, and create "
+             "no second record for it.")
 
 MINIMAL_FIX = (" Fix each item with the smallest change: correct the record or the value that is wrong. Create no new record "
                "and send no further message unless the request asks for it and it is not done.")
@@ -107,7 +113,9 @@ class FinishReviewHooks(AgentHooks):
         self.offered_steps = offered_steps  # also: a step the final reply leaves undone or offers to the user
         # for check_values: tool name -> {argument: the list of values the tool accepts, or the argument's description}
         self.allowed_values = allowed_values
-        self.data_chars = data_chars  # budget of the log under show_data; the oldest read results are cut first
+        # budget of the log under show_data: the oldest read results are cut first. Not a hard limit: writes are never
+        # cut (each is at most about 5,000 characters, and the log holds the last 80 actions)
+        self.data_chars = data_chars
         self.args_used: Dict[str, List[str]] = {}  # write tool -> the arguments its calls passed, in first-use order
         self.done = False
 
@@ -139,7 +147,7 @@ class FinishReviewHooks(AgentHooks):
 
     def _action_log(self) -> str:
         """The log for the model. Under ``show_data`` it keeps to ``data_chars``: read results are cut, oldest first, to
-        their call alone; writes are never cut."""
+        their call alone; writes are never cut, so a log of many large writes can stay above the budget."""
         rows = self.actions[-80:]
         if not self.show_data:
             return "\n".join(rows) or "(none)"
@@ -163,6 +171,8 @@ class FinishReviewHooks(AgentHooks):
             try:
                 known = self.allowed_values(tool) or {}
             except Exception:
+                known = {}
+            if not isinstance(known, dict):  # a host that returns something else gives no values
                 known = {}
             for arg in used:
                 values = known.get(arg)
@@ -201,10 +211,8 @@ class FinishReviewHooks(AgentHooks):
                 user += "\n\nArguments of the writes, with the values the tool accepts or its description:\n" + allowed
         if self.offered_steps:
             system = system.replace(item_field, item_field + OFFERED_STEPS_FIELD) + OFFERED_STEPS
-        if self.keep_skips:
-            system = system.replace('"item": "what is not done or is wrong, in one sentence"}',
-                                    '"item": "what is not done or is wrong, in one sentence", "record": "the id of the record '
-                                    'this item is about, copied exactly from the actions, or null"}')
+        if self.keep_skips:  # through item_field, like the options: a field another option added must not hide it
+            system = system.replace(item_field, item_field + RECORD_FIELD)
             if skips:
                 user += "\n\nRecords the agent skipped, with its reasons (a skip with a stated reason is not missing):\n" + \
                         "\n".join(f"- {k}: {v}" for k, v in list(skips.items())[:60])
@@ -244,4 +252,6 @@ class FinishReviewHooks(AgentHooks):
         note = FOLLOWUP.format(items="\n- ".join(kept))
         if self.minimal_fix:
             note = note.replace(" Then reply again.", MINIMAL_FIX + " Then reply again.")
+        elif self.check_values:
+            note = note.replace(" Then reply again.", FIX_VALUE + " Then reply again.")
         return note

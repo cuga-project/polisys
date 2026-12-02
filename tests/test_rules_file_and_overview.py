@@ -153,6 +153,45 @@ def test_offered_steps_keeps_a_step_only_with_a_sentence_copied_from_the_reply()
     assert "the summary is left to the user" in note and "no calls" not in note
 
 
+def test_keep_skips_asks_for_the_record_and_drops_a_skipped_one_with_any_option_on():
+    answer = {"complete": False, "missing": [
+        {"request_sentence": "Email every contact whose contract ends this month.", "request_words": "Email every contact",
+         "record": "c7", "item": "contact c7 got no email"},
+        {"request_sentence": "Post a summary in the team channel.", "request_words": "summary", "record": None,
+         "item": "no summary was posted"}]}
+    old = ('"item": "what is not done or is wrong, in one sentence", "record": "the id of the record this item is about, '
+           'copied exactly from the actions, or null"}')
+    for options in ({}, {"bind_quote": True}, {"offered_steps": True},
+                    {"show_data": True, "bind_quote": True, "minimal_fix": True, "check_values": True,
+                     "offered_steps": True}):
+        h, seen, audit = _review(answer, keep_skips=True, **options)
+        h.after_tool_call("record_decisions", {"rows": [{"record": "c7", "action": "skip", "reason": "opted out"}]}, {})
+        note = h.before_reply("Done.")
+        system, user = seen[0]
+        assert '"record": "the id of the record' in system and "- c7: opted out" in user, options
+        assert "no summary was posted" in note and "c7" not in note and audit[0]["dropped_skips"] == ["c7"], options
+        if not options:  # alone, the prompt is the one keep_skips sent before the options existed
+            assert system == SYSTEM.replace('"item": "what is not done or is wrong, in one sentence"}', old)
+
+
+def test_check_values_without_minimal_fix_lets_the_follow_up_correct_a_value():
+    answer = {"complete": False, "missing": [
+        {"request_sentence": "Post a summary in the team channel.", "item": "the message was posted as an alert"}]}
+    note = _review(answer, check_values=True)[0].before_reply("Done.")
+    assert "An item about a wrong value is the exception" in note and note.endswith("Then reply again.")
+    both = _review(answer, check_values=True, minimal_fix=True)[0].before_reply("Done.")
+    assert "is the exception" not in both and "smallest change" in both
+
+
+def test_check_values_takes_a_host_answer_that_is_not_a_mapping_as_no_values():
+    for bad in (["summary", "alert"], "summary", 7):
+        h, seen, audit = _review({"complete": True}, check_values=True, allowed_values=lambda tool, bad=bad: bad)
+        h.after_tool_call("post_message", {"kind": "alert"}, {"ok": True})
+        assert h.before_reply("Done.") is None
+        assert len(seen) == 1 and "Arguments of the writes" not in seen[0][1]  # the review still ran
+        assert audit[0]["event"] == "finish_review"
+
+
 def test_a_shared_name_or_email_ties_no_two_records_and_odd_values_do_not_crash():
     from polisys.experimental.guidance.given_rules.rules_v3_engine import Engine
 
