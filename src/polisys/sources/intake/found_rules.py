@@ -54,6 +54,12 @@ class _FoundRules:
     def _fmt(statements: List[Dict[str, Any]]) -> str:
         return "\n".join(f"{s['n']}. [{s['source']}] {s['text']}" for s in statements)
 
+    def found_policy_text(self) -> str:
+        """The trusted rules found so far and still in force, as the numbered list the brief shows, under one heading
+        line; "" when none is found yet. For a host that gives its own checks the same policy text."""
+        found = self._statements(True)
+        return ("Company policies found in the data:\n" + self._fmt(found)) if found else ""
+
     def _current_rules(self) -> List[Dict[str, Any]]:
         """Trusted statements not replaced so far, with their source (shown to the extraction call as K1, K2, ...)."""
         out: List[Dict[str, Any]] = []

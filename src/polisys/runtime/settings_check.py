@@ -231,6 +231,12 @@ def _every_setting_has_a_reader(a: Assembly) -> None:
         ("obligations.item_level", cfg.obligations.item_level is not None, ledger, "a producer"),
         ("sources.discovery", cfg.sources.discovery, data, "sources.data"),
         ("sources.listing", cfg.sources.listing, data, "sources.data"),
+        (
+            "sources.listing_wait",
+            cfg.sources.listing_wait > 0,
+            data and cfg.sources.listing,
+            "sources.data with sources.listing",
+        ),
         ("authority.supersedes", cfg.authority.supersedes, data, "sources.data"),
         ("checkers.compile", bool(checkers.compile), data, "sources.data"),
         ("checkers.detector", bool(checkers.detector), data, "sources.data"),
