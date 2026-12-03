@@ -4,7 +4,15 @@ import json
 
 from langchain_core.tools import StructuredTool
 
-from polisys.experimental.guidance.tool_notes import HEADER, ToolNotes, build_notes, check_notes, describe, note_kind, quoted_in
+from polisys.experimental.guidance.tool_notes import (
+    HEADER,
+    ToolNotes,
+    build_notes,
+    check_notes,
+    describe,
+    note_kind,
+    quoted_in,
+)
 from tests.test_runtime_assembly import build, config
 from polisys.runtime.assembly import RunContext
 
@@ -86,7 +94,10 @@ def test_a_note_only_helps_each_kind_is_kept_only_with_the_tool_or_argument_it_p
         GOOD,
         SIZE,
         TELL,
-        {**GOOD, "fix_tool": ""},  # a condition with nothing that fixes it is a restriction: the policy text has it already
+        {
+            **GOOD,
+            "fix_tool": "",
+        },  # a condition with nothing that fixes it is a restriction: the policy text has it already
         {**GOOD, "fix_tool": "call_the_manager"},
         {**GOOD, "fix_tool": "find_carrier"},  # a tool that only reads checks the condition; it cannot make it true
         {**SIZE, "argument": "weight"},
@@ -141,8 +152,35 @@ def test_the_notes_are_cached_by_policy_text_and_tool_set(tmp_path):
     assert len(calls) == 2 and other["notes"] == []
 
 
+def test_a_large_tool_set_is_written_in_batches_and_a_note_outside_its_batch_is_dropped(tmp_path):
+    seen = []
+
+    def model(system, user):
+        seen.append(user)
+        listed = user.split("OTHER TOOLS")[0]
+        if "release_shipment" in listed.split("TOOLS (with their arguments):")[1]:
+            return json.dumps(
+                {"notes": [GOOD]}
+            )  # its remedy, add_carrier, is in the other batch: named there by name only
+        return json.dumps({"notes": [SIZE]})  # a note for a tool of the other batch
+
+    model.model_name = "fake"
+    data = build_notes(POLICY, SPECS, model, cache_dir=str(tmp_path), batch_tools=1)
+    assert len(seen) == 3 and data["batches"] == 3
+    assert all("OTHER TOOLS of the run (names only):" in u for u in seen)
+    assert [n["tool"] for n in data["notes"]] == ["release_shipment"] and data["notes"][0]["ref"] == "add_carrier"
+    assert [d["why"] for d in data["dropped"]] == ["tool outside the batch"] * 2
+    whole = build_notes(POLICY, SPECS, fake_model([GOOD]), cache_dir=str(tmp_path))  # no batches: its own cache entry
+    assert not whole["cached"] and "batches" not in whole
+    assert build_notes(POLICY, SPECS, model, cache_dir=str(tmp_path), batch_tools=1)["cached"] and len(seen) == 3
+    one_call = build_notes(POLICY, SPECS, fake_model([GOOD]), batch_tools=5)  # fewer tools than a batch: one call
+    assert "batches" not in one_call and len(one_call["notes"]) == 1
+
+
 def test_the_notes_go_into_the_description_of_their_tool_only():
-    tools = [StructuredTool.from_function(func=lambda **k: "", name=s["name"], description=s["description"]) for s in SPECS]
+    tools = [
+        StructuredTool.from_function(func=lambda **k: "", name=s["name"], description=s["description"]) for s in SPECS
+    ]
     notes = ToolNotes(lambda: build_notes(POLICY, SPECS, fake_model([GOOD])))
     release, add, _find = notes.wrap_tools(tools)
     assert HEADER in release.description and "Before calling: Check that the carrier" in release.description
@@ -169,11 +207,15 @@ def test_show_keeps_only_the_kinds_asked_for_and_a_conflict_is_a_kind_of_its_own
 
 
 def test_the_record_counts_the_notes_shown_and_the_notes_written():
-    tools = [StructuredTool.from_function(func=lambda **k: "", name=s["name"], description=s["description"]) for s in SPECS]
+    tools = [
+        StructuredTool.from_function(func=lambda **k: "", name=s["name"], description=s["description"]) for s in SPECS
+    ]
     notes = ToolNotes(lambda: build_notes(POLICY, SPECS, fake_model([GOOD])), ["values"])
     notes.wrap_tools(tools)
     rec = notes.records[0]
-    assert rec["written"] >= rec["notes"] and rec["notes"] == sum(1 for n in notes.data["notes"] if note_kind(n) == "values")
+    assert rec["written"] >= rec["notes"] and rec["notes"] == sum(
+        1 for n in notes.data["notes"] if note_kind(n) == "values"
+    )
 
 
 def test_an_empty_show_list_is_refused_when_the_notes_are_on():
@@ -233,7 +275,95 @@ def test_the_tool_list_of_a_prompt_gives_each_argument_with_its_allowed_values()
     spec = {
         "name": "set_size",
         "description": "Set the size.",
-        "inputSchema": {"properties": {"size": {"description": "Label size", "enum": ["small", "medium"]}}, "required": ["size"]},
+        "inputSchema": {
+            "properties": {"size": {"description": "Label size", "enum": ["small", "medium"]}},
+            "required": ["size"],
+        },
     }
     assert tool_lines([spec]) == "- set_size: Set the size.\n    size (required): Label size; allowed: small, medium"
 
+
+CONFLICT_ELSEWHERE = {"tool": "weigh_parcel", "argument": "size", "quote": "the default size is `medium`"}
+
+
+def test_without_batches_the_prompt_and_the_checks_are_the_same_with_and_without_the_setting():
+    """One call for the whole tool set: the answer goes to check_notes as it is, whatever batch_tools says."""
+    from polisys.experimental.guidance.tool_notes import USER, tool_lines
+
+    odd = {
+        "notes": [GOOD, {**GOOD, "tool": ["release_shipment"]}, {**SIZE, "tool": "weigh_parcel"}, "no object"],
+        "conflicts": [CONFLICT_ELSEWHERE],
+    }
+    for setting in (None, 5):  # 5: more than the 3 tools, so one call
+        calls = []
+
+        def model(system, user):
+            calls.append(user)
+            return json.dumps(odd)
+
+        data = build_notes(POLICY, SPECS, model, batch_tools=setting)
+        assert calls == [USER.format(policy=POLICY, tools=tool_lines(SPECS))]  # no line of other tools
+        assert [n["tool"] for n in data["notes"]] == ["release_shipment"]
+        assert [d["why"] for d in data["dropped"]] == ["tool not in the run"] * 3 and "batches" not in data
+    not_a_list = build_notes(POLICY, SPECS, lambda s, u: json.dumps({"notes": [GOOD], "conflicts": True}))
+    assert len(not_a_list["notes"]) == 1 and not_a_list["dropped"] == []
+    twice = build_notes(POLICY, SPECS + [SPECS[0]], model)  # two specs of one name: still no line of other tools
+    assert "OTHER TOOLS" not in calls[-1] and len(twice["notes"]) == 1
+
+
+def test_in_batches_an_odd_answer_drops_the_item_and_a_conflict_outside_the_batch_is_recorded():
+    def model(system, user):
+        if "- release_shipment:" not in user.split("OTHER TOOLS")[0]:
+            return json.dumps({"notes": [], "conflicts": True})
+        return json.dumps(
+            {"notes": [GOOD, {**GOOD, "tool": ["release_shipment"]}, "no object"], "conflicts": [CONFLICT_ELSEWHERE]}
+        )
+
+    data = build_notes(POLICY, SPECS, model, batch_tools=1)
+    assert [n["tool"] for n in data["notes"]] == ["release_shipment"] and data["batches"] == 3
+    assert sorted(d["tool"] for d in data["dropped"]) == ["['release_shipment']", "weigh_parcel"]
+    assert {d["why"] for d in data["dropped"]} == {"tool outside the batch"}
+
+
+def test_one_bad_batch_fails_the_whole_build_and_nothing_is_cached(tmp_path):
+    import pytest
+
+    from polisys.experimental.guidance.tool_notes import NotesError
+
+    def model(system, user):
+        if "- find_carrier:" in user.split("OTHER TOOLS")[0]:
+            return '{"notes": [{"tool": "find'  # cut, both times it is asked
+        return json.dumps({"notes": [GOOD]})
+
+    model.model_name = "m/notes"
+    with pytest.raises(NotesError):
+        build_notes(POLICY, SPECS, model, cache_dir=str(tmp_path), batch_tools=1)
+    assert list(tmp_path.glob("*.json")) == []
+
+
+def test_a_batch_size_that_holds_all_tools_shares_the_cache_with_a_run_without_batches(tmp_path):
+    calls = []
+
+    def model(system, user):
+        calls.append(user)
+        return json.dumps({"notes": [GOOD]})
+
+    model.model_name = "m/notes"
+    first = build_notes(POLICY, SPECS, model, cache_dir=str(tmp_path))
+    assert not first["cached"] and len(calls) == 1
+    for size in (len(SPECS), len(SPECS) + 4):  # one call for the whole tool set, as without the setting
+        again = build_notes(POLICY, SPECS, model, cache_dir=str(tmp_path), batch_tools=size)
+        assert again["cached"] and again["notes"] == first["notes"]
+    assert len(calls) == 1 and len(list(tmp_path.glob("*.json"))) == 1
+    split = build_notes(POLICY, SPECS, model, cache_dir=str(tmp_path), batch_tools=len(SPECS) - 1)
+    assert not split["cached"] and split["batches"] == 2 and len(list(tmp_path.glob("*.json"))) == 2
+
+
+def test_a_batch_size_below_one_is_refused_before_any_model_call():
+    import pytest
+
+    for size in (0, -1):
+        with pytest.raises(Exception, match="batch_tools must be 1 or more"):
+            build(config(notes={"tool_notes": {"mode": "on", "model": "agent", "batch_tools": size}}), ctx=CTX)
+        with pytest.raises(ValueError, match="batch_tools must be 1 or more"):
+            build_notes(POLICY, SPECS, fake_model([GOOD]), batch_tools=size)
