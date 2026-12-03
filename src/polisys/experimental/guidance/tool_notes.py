@@ -249,7 +249,9 @@ def cache_key(
     batch_tools: Optional[int] = None,
 ) -> str:
     parts: List[Any] = [PROMPT_VERSION, policy_text, sorted(tool_names), model_name, unmet, value_lists]
-    if batch_tools:  # notes written in batches are another answer; without batches the key is the old one
+    # Notes written in batches are another answer. With one call for the whole tool set (no ``batch_tools``, or no more
+    # tools than a batch) the key is the old one, so those notes are shared with a run that has no batches.
+    if batch_tools and len(tool_names) > batch_tools:
         parts.append(f"batch:{batch_tools}")
     blob = json.dumps(parts, ensure_ascii=False)
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:24]

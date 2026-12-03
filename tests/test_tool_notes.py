@@ -341,6 +341,24 @@ def test_one_bad_batch_fails_the_whole_build_and_nothing_is_cached(tmp_path):
     assert list(tmp_path.glob("*.json")) == []
 
 
+def test_a_batch_size_that_holds_all_tools_shares_the_cache_with_a_run_without_batches(tmp_path):
+    calls = []
+
+    def model(system, user):
+        calls.append(user)
+        return json.dumps({"notes": [GOOD]})
+
+    model.model_name = "m/notes"
+    first = build_notes(POLICY, SPECS, model, cache_dir=str(tmp_path))
+    assert not first["cached"] and len(calls) == 1
+    for size in (len(SPECS), len(SPECS) + 4):  # one call for the whole tool set, as without the setting
+        again = build_notes(POLICY, SPECS, model, cache_dir=str(tmp_path), batch_tools=size)
+        assert again["cached"] and again["notes"] == first["notes"]
+    assert len(calls) == 1 and len(list(tmp_path.glob("*.json"))) == 1
+    split = build_notes(POLICY, SPECS, model, cache_dir=str(tmp_path), batch_tools=len(SPECS) - 1)
+    assert not split["cached"] and split["batches"] == 2 and len(list(tmp_path.glob("*.json"))) == 2
+
+
 def test_a_batch_size_below_one_is_refused_before_any_model_call():
     import pytest
 
