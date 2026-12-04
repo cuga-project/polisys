@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import asdict, dataclass, field
-from typing import Any, Callable, Dict, List, Optional, Union
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Union
 
 from loguru import logger
 
@@ -18,6 +18,14 @@ from polisys._aliases import names_of
 
 # The LangChain glue was in this file before 2026-11: its names are still names of this module, read on first use.
 __getattr__ = names_of(__name__, "polisys.hosts.langchain")
+
+if TYPE_CHECKING:  # the same names for type checkers and editors; a run gets them from ``__getattr__``, on first use
+    from polisys.hosts.langchain import HooksCallback, wrap_tools_with_hooks
+
+__all__ = [
+    "HOOK_NAMES", "HookResult", "HookEvent", "HookBlocked", "AgentHooks", "OUTCOME_WHEN_MESSAGE", "HOST_FEATURES",
+    "HookRegistry", "host_features_of", "HooksCallback", "wrap_tools_with_hooks",
+]
 
 HOOK_NAMES = (
     "session_start",

@@ -28,8 +28,11 @@ class Settings:
 
     The last three are read only by the verifier of the online intake (``sources/intake/``). ``request_conditions`` adds one
     statement to its list: the action is only for records that meet the conditions the request states. ``proven_only`` adds
-    one sentence to its prompt: a statement is broken only when the request and the data shown prove it. ``reply_check:
-    false`` leaves out the question at the reply (is a required action still missing), so the verifier checks writes only.
+    one sentence to its prompt: a statement is broken only when the request and the data shown prove it. ``reply_check``
+    is the question at the reply (is a required action still missing). Left unset (``None``), the intake asks it, except
+    with an ``obligations.producers`` entry: then only the ledger sends follow-ups. ``false`` leaves it out, so the
+    verifier checks writes only. A value set together with a producer raises, because nothing would read it
+    (``runtime/settings_check.py``).
     """
 
     mode: Mode = "auto"
@@ -38,7 +41,7 @@ class Settings:
     may_deny: bool = False
     request_conditions: bool = False
     proven_only: bool = False
-    reply_check: bool = True
+    reply_check: Optional[bool] = None
 
 
 SYSTEM = "You check one planned action against company policy statements. Output JSON only."

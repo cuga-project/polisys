@@ -420,12 +420,15 @@ def _left_at_auto(value: Any, path: str = "") -> Iterator[str]:
 
 def cmd_explain(a: argparse.Namespace) -> int:
     """What a profile turns on: each component of ``runtime/registry.py``, on or off, core or experimental, and the module
-    that holds it. It reads only the profile: no package, no tool schema, no model. A setting left at ``auto`` is decided
-    at the start of a run (``runtime/levels.py``), so its component counts as off here and the setting is named."""
+    that holds it; then each setting with a status of its own (``registry.SETTING_STATUS``, from docs/components.md)
+    that the profile turns on, so an experimental setting of a core component is seen. It reads only the profile: no
+    package, no tool schema, no model, and no hook that the host application builds itself. A setting left at ``auto``
+    is decided at the start of a run (``runtime/levels.py``), so its component counts as off here and the setting is
+    named."""
     from dataclasses import asdict
 
     from polisys.runtime.profile import PolicyConfigError, load_config
-    from polisys.runtime.registry import COMPONENTS, status
+    from polisys.runtime.registry import COMPONENTS, settings_on, status
 
     try:
         cfg = load_config(a.profile)
@@ -441,7 +444,25 @@ def cmd_explain(a: argparse.Namespace) -> int:
     for name, state, kind, module in rows:
         print(f"{name:<{width}}  {state:<5}  {kind:<12}  {module}")
     on = [kind for _, state, kind, _ in rows if state == "on"]
-    print(f"\non: {len(on)} ({on.count('core')} core, {on.count('experimental')} experimental); off: {len(rows) - len(on)}")
+    print(
+        f"\ncomponents on: {len(on)} ({on.count('core')} core, {on.count('experimental')} experimental); "
+        f"off: {len(rows) - len(on)}"
+    )
+    settings = settings_on(cfg)
+    if settings:
+        key_width = max(len("setting"), *(len(key) for key, *_ in settings))
+        value_width = max(len("value"), *(len(value) for _, value, _ in settings))
+        print(f"\n{'setting':<{key_width}}  {'value':<{value_width}}  status")
+        for key, value, kind in settings:
+            print(f"{key:<{key_width}}  {value:<{value_width}}  {kind}")
+    kinds = [kind for *_, kind in settings]
+    print(
+        f"\nsettings on: {len(settings)} ({kinds.count('core')} core, {kinds.count('experimental')} experimental), of "
+        "those that docs/components.md gives a status"
+    )
+    experimental = [key for key, _, kind in settings if kind == "experimental"]
+    print("experimental settings on: " + (", ".join(experimental) or "none"))
+    print("not shown: hooks that the host application builds itself (docs/components.md: the rows with no profile key)")
     auto = sorted(_left_at_auto(asdict(cfg)))
     if auto:
         print("left at auto (decided at the start of a run, counted as off here): " + ", ".join(auto))

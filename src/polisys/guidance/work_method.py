@@ -38,6 +38,22 @@ if TYPE_CHECKING:
 # The experimental hooks were in this file before 2026-11: their names are still names of this module, read on first use.
 __getattr__ = names_of(__name__, "polisys.experimental.guidance.work_method_notes")
 
+if TYPE_CHECKING:  # the same names for type checkers and editors; a run gets them from ``__getattr__``, on first use
+    from polisys.experimental.guidance.work_method_notes import (
+        CODE, COVERAGE, EDGE, EMAIL, FINISH_CHECK, FINISH_CHECK_TOOL_LISTS, LEDGER_HEAD, LEDGER_LINES, LITERAL,
+        LOOKUP_RETRY, MIN_NAME_CHARS, MIN_QUOTED_CHARS, QUOTED, FinishCheckHooks, FinishLedgerHooks,
+        LiteralCoverageHooks, LiteralValueHooks, LookupRetryHooks, altered_quote, call_key, failed, named_in,
+        quoted_values, request_literals,
+    )
+
+__all__ = [
+    "METHODS", "READBACK", "READBACK_SOP", "SOP_CHARS", "REPLY_TURNS", "note", "ReadbackHooks", "build",
+    "CODE", "COVERAGE", "EDGE", "EMAIL", "FINISH_CHECK", "FINISH_CHECK_TOOL_LISTS", "LEDGER_HEAD", "LEDGER_LINES",
+    "LITERAL", "LOOKUP_RETRY", "MIN_NAME_CHARS", "MIN_QUOTED_CHARS", "QUOTED", "FinishCheckHooks", "FinishLedgerHooks",
+    "LiteralCoverageHooks", "LiteralValueHooks", "LookupRetryHooks", "altered_quote", "call_key", "failed", "named_in",
+    "quoted_values", "request_literals",
+]
+
 
 METHODS: Dict[str, str] = {
     "worksheet": (
