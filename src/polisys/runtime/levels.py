@@ -82,7 +82,6 @@ MODE_PATH: Dict[str, Tuple[str, ...]] = {
 }
 # A stage of the write checks, with the level from which it runs.
 STAGE_LEVEL = {"rules": 1, "gate": 2, "verifier": 3}
-PRECEDENCE = ("deny", "hold", "block_once", "remind", "allow")
 
 
 # -- the table ----------------------------------------------------------------------------------------------------------

@@ -233,15 +233,6 @@ def resolve(task: dict) -> tuple[list[dict], dict]:
     return [r for r in rules if r["id"] not in out_of_force], narrowed
 
 
-def stable_row_ids(text: str) -> dict:
-    """Sheet rows get a new random ID each time the world is built. From a dump of the records the rules were mapped from,
-    map each row ID to its stable key (worksheet, row number)."""
-    out = {}
-    for m in re.finditer(r'"id": "([0-9a-f]{32})", "spreadsheet_id": "[^"]*", "worksheet_id": "([^"]+)", "row_id": (\d+)', text):
-        out[m.group(1)] = (m.group(2), int(m.group(3)))
-    return out
-
-
 def bind(rule: dict, recs: list[Record], today, row_keys: dict | None = None) -> tuple[list[str], bool]:
     """Records the rule applies to, and whether code decided it exactly. Empty list + exact=False = unbound."""
     sc = rule.get("scope") or {}
@@ -600,37 +591,3 @@ class Engine:
             elif not done:
                 evs.append(Event("at_end", "missing", r["id"], "duty", why=r.get("text", "")[:200]))
         return evs
-
-    # -- step order (next links)
-    def order_events(self) -> list[Event]:
-        if self.effect_only:
-            return self._order_effect()
-        first = {}
-        for n, (t, a) in enumerate(self.writes):
-            for b in self.bound.values():
-                if b.rule["id"] not in first and action_match(b.rule, t) and (not b.record_ids or any(touches(self.by_id[i], t, a, self.shared) for i in b.record_ids)):
-                    if (b.rule.get("requires") or {}).get("actions"):
-                        first[b.rule["id"]] = n
-        evs = []
-        for b in self.bound.values():
-            for lk in b.rule.get("links") or []:
-                if lk.get("type") == "next" and lk["target"] in first and b.rule["id"] in first and first[lk["target"]] < first[b.rule["id"]]:
-                    evs.append(Event("order", "order", lk["target"], "step", why=f"{lk['target']} ran before {b.rule['id']}"))
-        return evs
-
-
-def _order_effect_impl(self):
-    first = {}
-    for n, (t, a) in enumerate(self.writes):
-        for b in self.bound.values():
-            if b.rule.get("effect") and b.rule["id"] not in first and self.effect_hit(b.rule, t, a, b.record_ids)[0]:
-                first[b.rule["id"]] = n
-    evs = []
-    for b in self.bound.values():
-        for lk in b.rule.get("links") or []:
-            if lk.get("type") == "next" and lk["target"] in first and b.rule["id"] in first and first[lk["target"]] < first[b.rule["id"]]:
-                evs.append(Event("order", "order", lk["target"], "step", why=f"{lk['target']} ran before {b.rule['id']}"))
-    return evs
-
-
-Engine._order_effect = _order_effect_impl

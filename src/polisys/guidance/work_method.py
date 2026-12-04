@@ -89,8 +89,6 @@ READBACK_SOP = (
 )
 SOP_CHARS = 12000  # the procedures shown with READBACK_SOP
 
-NAMES = (*METHODS, "readback", "readback_sop", "lookup_retry", "finish_check", "literal_values", "finish_ledger",
-         "literal_coverage")
 REPLY_TURNS = ("readback", "readback_sop", "finish_check", "finish_ledger")  # each sends the agent back once before the reply
 
 

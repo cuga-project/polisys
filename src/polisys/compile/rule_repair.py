@@ -8,13 +8,13 @@ rebuild gives them with no extra step.
 2. ``attach_verify_tools``: a ``verify`` rule compiled with no tools never runs. Give it the write tools its statement
    names: an argument name written in the statement (``assigned_to``), or the record noun of a tool name (``problem``
    in ``create_problem``).
-3. ``grant_rules``: a role table lists what each role MAY do ("Full CRUD on orders ..."). The rule type
-   ``role_permission`` only forbids, so grant rows were dropped. One model call per row picks the write tools the row
-   grants; the rule forbids the other write tools for that role (checked by Cedar). Rows that grant everything give
-   no rule (out of scope: nothing to forbid). A row that has an outcome needs no ``verify`` rule of its own. The rows are
-   those of a table whose header starts with a role, and table rows typed ``role_permission`` that have no such header.
-   ``may_deny`` sets the level: the default is False (remind only), because a grant table is often broader or
-   narrower than what the platform's own tasks do, and a deny on it blocked passed runs.
+3. Grant rules (``_grants``, counted as ``grant_rules``): a role table lists what each role MAY do ("Full CRUD on orders
+   ..."). The rule type ``role_permission`` only forbids, so grant rows were dropped. One model call per row picks the
+   write tools the row grants; the rule forbids the other write tools for that role (checked by Cedar). Rows that grant
+   everything give no rule (out of scope: nothing to forbid). A row that has an outcome needs no ``verify`` rule of its
+   own. The rows are those of a table whose header starts with a role, and table rows typed ``role_permission`` that
+   have no such header. ``may_deny`` sets the level: the default is False (remind only), because a grant table is often
+   broader or narrower than what the platform's own tasks do, and a deny on it blocked passed runs.
 4. ``retype_verify``: one model call per ``verify`` rule that is left proposes rules of the code-checkable types. A
    proposal that ``validate.check_rule`` accepts, that is not a ``partial_update_overreach`` and that names only
    arguments its statement names (``ungrounded_names``), replaces the verify rule (code decides it, with no verifier
@@ -197,16 +197,6 @@ def _one_grant(
         "by": "model",
         "may_deny": may_deny,
     }, ""
-
-
-def grant_rules(
-    rows: List[Dict[str, Any]],
-    specs: List[Dict[str, Any]],
-    model: Callable[[str, str], str],
-    may_deny: bool = False,
-) -> List[Dict[str, Any]]:
-    """``rows``: role-table statements ``{"id", "text", "header", "source"}``. Returns role_permission rules."""
-    return [rule for _, rule, _ in _grants(rows, specs, model, may_deny) if rule]
 
 
 def _grants(

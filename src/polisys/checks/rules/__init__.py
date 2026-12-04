@@ -27,7 +27,7 @@ denies when one of them meets the condition ("Notes contains FSR-"). If no named
 
 **The parts of this folder.** This file holds ``build``.
 
-- ``rule_types``: ``RULE_TYPES``, ``CHECKER``, ``Check``.
+- ``rule_types``: ``RULE_TYPES``, ``Check``.
 - ``seen``: ``Facts``, what the agent has seen.
 - ``rule_set_hooks``: ``RuleSetHooks``: state, the level of a rule, the decision on a call.
 - ``code_checks``, ``role_check``, ``brief``, ``duties``: the other parts of ``RuleSetHooks``.

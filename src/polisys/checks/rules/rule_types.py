@@ -1,4 +1,4 @@
-"""The rule types and who checks each one (``RULE_TYPES``, ``CHECKER``), the result of one check (``Check``), and the
+"""The rule types (``RULE_TYPES``), the result of one check (``Check``), and the
 limits the rule hooks share."""
 
 from __future__ import annotations
@@ -24,7 +24,6 @@ RULE_TYPES = (
     "format",
     "verify",
 )
-CHECKER = {"role_permission": "cedar", "duty": "monitor", "guidance": "brief"}
 FREE_TEXT = re.compile(r"description|notes?$|comment|message|subject|body|text|summary|title|worknote", re.I)
 ID_VALUE = re.compile(r"^(?=.*\d)[A-Za-z]{2,}[A-Za-z0-9]*([_-][A-Za-z0-9]+)+$|^[A-Z]{2,}\d{3,}$")
 SCOPE_MIN = 0.35  # decision-model answer below which a code rule is taken as not applying to the call

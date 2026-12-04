@@ -411,12 +411,6 @@ class ProcedureGuide(AgentHooks):
         return HookResult()
 
 
-def guide_from_build(path: str, **kw: Any) -> ProcedureGuide:
-    data = json.loads(open(path).read())
-    build = data.get("build", data)
-    return ProcedureGuide(build.get("procedures") or [], **kw)
-
-
 # -- wiring: what build_runtime adds to a run for this component (runtime/registry.py) ----------------------------------
 
 
