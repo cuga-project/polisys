@@ -47,7 +47,7 @@ if TYPE_CHECKING:  # the same names for type checkers and editors; a run gets th
     )
 
 __all__ = [
-    "METHODS", "READBACK", "READBACK_SOP", "SOP_CHARS", "NAMES", "REPLY_TURNS", "note", "ReadbackHooks", "build",
+    "METHODS", "READBACK", "READBACK_SOP", "SOP_CHARS", "REPLY_TURNS", "note", "ReadbackHooks", "build",
     "CODE", "COVERAGE", "EDGE", "EMAIL", "FINISH_CHECK", "FINISH_CHECK_TOOL_LISTS", "LEDGER_HEAD", "LEDGER_LINES",
     "LITERAL", "LOOKUP_RETRY", "MIN_NAME_CHARS", "MIN_QUOTED_CHARS", "QUOTED", "FinishCheckHooks", "FinishLedgerHooks",
     "LiteralCoverageHooks", "LiteralValueHooks", "LookupRetryHooks", "altered_quote", "call_key", "failed", "named_in",
