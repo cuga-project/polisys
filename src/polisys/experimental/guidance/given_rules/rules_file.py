@@ -60,6 +60,7 @@ class RulesFileHooks(AgentHooks):
         self.engine = E.Engine(task_rules, world, world_fn=world_fn, tool_app=tool_app or {}, effect_only=True)
         self.shown = self.listed = False
         self._pending: List[str] = []
+        self._written: Any = None  # the engine's record of the call being checked, while it may still be blocked
         self.audit_path = audit_path
         self.audit: List[Dict[str, Any]] = [{"event": "start", "modes": sorted(self.modes), "rules_in_force": len(self.engine.rules),
                                              "with_effect": sum(1 for r in self.engine.rules if r.get("effect"))}]
@@ -253,6 +254,7 @@ class RulesFileHooks(AgentHooks):
         return None
 
     def before_tool_call(self, tool: str, args: Dict[str, Any]) -> Any:
+        self._written = None
         if not E.is_write(tool):
             return None
         evs = self.engine.before_write(tool, args)
@@ -268,7 +270,18 @@ class RulesFileHooks(AgentHooks):
                       f"say in your answer that it needs approval.") for e in block]
             return "\n".join(lines) + "\nIf you are sure the rule does not apply here, say why in your answer; the same call again will not be blocked."
         self._pending = [f"Policy note (rule {e.rule_id}, {self._label(e.record_id)}): {e.why}" for e in notes]
+        self._written = self.engine.writes[-1] if self.engine.writes else None
         return None
+
+    def tool_blocked(self, tool: str, args: Dict[str, Any], message: str) -> None:
+        """Another hook stopped the call, so it did not run: its note is dropped, and the engine no longer counts it as a
+        write (the checklist and the rules that look at earlier writes read ``engine.writes``)."""
+        written, self._written = self._written, None
+        if written is None:
+            return
+        self._pending = []
+        if self.engine.writes and self.engine.writes[-1] is written:
+            self.engine.writes.pop()
 
     def after_tool_call(self, tool: str, args: Dict[str, Any], result: Any) -> Any:
         if self._pending:

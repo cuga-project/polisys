@@ -236,11 +236,29 @@ class _WriteChecks:
         import time as _time
 
         t0, n = _time.monotonic(), len(self.records)
+        self._call_notes = None
+        notes, noted, refs = len(self.notes), set(self._noted_statements), set(self._ref_noted)
         res = self._before_tool_call(tool, args)
+        queued = self.notes[notes:]
+        if queued:  # the reminders of this call, and the marks that show each of them once (see ``tool_blocked``)
+            self._call_notes = (queued, self._noted_statements - noted, self._ref_noted - refs)
         for r in self.records[n:]:  # the decision records of this call carry the check time
             if r.get("hook") == "before_tool_call":
                 r["check_ms"] = round((_time.monotonic() - t0) * 1000)
         return res
+
+    def tool_blocked(self, tool: str, args: Dict[str, Any], message: str) -> None:
+        """A hook stopped the call, so it did not run: the reminders queued for it (they say it was run) are dropped, and
+        each may be shown again at a later write."""
+        if self.enforcer is not None:
+            self.enforcer.tool_blocked(tool, args, message)
+        call, self._call_notes = self._call_notes, None
+        if call is None:
+            return
+        queued, noted, refs = call
+        self.notes[:] = [n for n in self.notes if not any(n is q for q in queued)]
+        self._noted_statements -= noted
+        self._ref_noted -= refs
 
     def _before_tool_call(self, tool: str, args: Dict[str, Any]) -> HookResult:
         if is_own_tool(tool) or not self.is_write(tool):  # the layer's own tools are not the agent's writes

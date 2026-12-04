@@ -50,6 +50,7 @@ class _Duties:
     follow-up while a duty is open."""
 
     def after_tool_call(self, tool: str, args: Dict[str, Any], result: Any) -> HookResult:
+        self._call_notes = []  # the call ran: its reminders are true
         self.facts.add_result(result)
         self.store.add(tool, result)
         self.called.append(tool)
