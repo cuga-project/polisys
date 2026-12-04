@@ -10,7 +10,7 @@ from polisys.hooks import HookResult
 from polisys.checks.decisions import action_text, has_limit
 from polisys.runtime.trace import audited_failure, emit
 from polisys.llm import today_line
-from polisys.sources.intake.decisions import OWN_TOOLS
+from polisys.tool_kind import is_own_tool
 from polisys.sources.intake.prompts import (
     MAX_SAME_DENY, PROVEN_ONLY, REQUEST_CONDITIONS, RETRY_RULE, SKIP_AFTER_CAP, VERIFY_SYSTEM, VERIFY_USER, _json,
     _with_statements,
@@ -173,6 +173,7 @@ class _WriteChecks:
 
     def _unused_read_tools(self, limit: int = 8) -> List[str]:
         specs = [t for t in self.tool_specs or [] if t.get("name") and not self.is_write(t["name"])]
+        specs = [t for t in specs if not is_own_tool(t["name"])]  # the layer's own tools are not tools of the task
         # With a large catalogue (specs carry their "app"), suggest only apps the agent already works in.
         app_of = {t.get("name"): t.get("app") for t in self.tool_specs or [] if t.get("app")}
         used_apps = {app_of[c] for c in self.called if c in app_of}
@@ -242,7 +243,7 @@ class _WriteChecks:
         return res
 
     def _before_tool_call(self, tool: str, args: Dict[str, Any]) -> HookResult:
-        if tool in OWN_TOOLS or not self.is_write(tool):  # the layer's own tools are not the agent's writes
+        if is_own_tool(tool) or not self.is_write(tool):  # the layer's own tools are not the agent's writes
             return HookResult()
         stop = self._message_checks(tool, args)
         if stop is not None:

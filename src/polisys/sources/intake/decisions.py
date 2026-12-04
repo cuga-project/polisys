@@ -12,7 +12,6 @@ from typing import Any, Dict, List
 from polisys.values import copied, words
 
 MIN_RECORD_CHARS = 4  # a one-word record value shorter than this (a bare number) names no record
-OWN_TOOLS = {"record_decisions"}  # tools of this layer: never a write to check, never a source of rules
 
 DECISIONS_NOTE = (
     "Before you change or message about several records, call record_decisions with one row per candidate record: the "

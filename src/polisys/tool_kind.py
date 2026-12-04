@@ -80,9 +80,24 @@ def _name_tokens(name: str) -> List[str]:
     return [t for t in re.split(r"[_\-.\s]+", spaced.lower()) if t]
 
 
+# The policy layer's own tools: the decision table (``record_decisions``) and the procedure store (``policy__*``). The agent
+# calls them to note its decisions or to read the procedures; they change no record of the task. One list for the layer.
+OWN_TOOLS = frozenset({"record_decisions"})
+OWN_TOOL_PREFIX = "policy__"
+
+
+def is_own_tool(name: str) -> bool:
+    """A tool of the policy layer itself (``OWN_TOOLS``, or a name that starts with ``OWN_TOOL_PREFIX``): never a write to
+    check, and its result is not data of the task."""
+    return name in OWN_TOOLS or name.startswith(OWN_TOOL_PREFIX)
+
+
 def is_write_tool(name: str) -> bool:
     """The first verb in the name decides: ``update_incident``, ``zoho_desk_update_ticket``, ``salesforce_case_create``
-    are writes; ``find_incident_by_id``, ``google_sheets_get_many_rows`` are reads."""
+    are writes; ``find_incident_by_id``, ``google_sheets_get_many_rows`` are reads. The layer's own tools
+    (``is_own_tool``: ``record_decisions``, ``policy__add_days``) are not writes."""
+    if is_own_tool(name):
+        return False
     for token in _name_tokens(name):
         if token in READ_VERBS:
             return False
