@@ -90,6 +90,9 @@ Profiles with a held-out gain:
 | Listing and read-back | online intake with listing, superseded rules dropped, read-back note | Same set, gpt-oss-120b: strict 4.0 → 15.9 (p 0.004), partial 38.4 → 54.4. Haiku 5.5: no gain shown, no harm |
 | Read-back | read-back note | EnterpriseOps-Gym HR, 80 tasks x 3 trials, Haiku 5.5: strict 15.8 → 19.6 (p 0.025), partial 52.5 → 56.5 |
 
+A row whose profile key is "none: the host builds ..." is a hook that the host application builds itself, switched on by
+environment settings of the evaluation repository and not by a profile, so `polisys explain` does not list it.
+
 | Component | Profile key | Status | Why |
 |---|---|---|---|
 | Typed rules, procedure monitor | `checkers.rules` | Core | In "Rules from data". Role rules made from grant tables failed the no-harm check on two service-desk domains: keep them at `remind` |

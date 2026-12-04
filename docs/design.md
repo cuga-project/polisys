@@ -1,4 +1,6 @@
 > **Design v2, 2026-11-04.** This is the design the code was built to. File names of the form `policy_eval/...` and `benchmarks/...` refer to the private evaluation repo (`cuga-eval`), not to this repo; the code of this repo is `src/polisys/` (it was `cuga.policy_layer`).
+>
+> Some files this document names were local working files, or were removed later, and are in neither repository. Files that moved inside this repo are named by their current path.
 
 # CUGA policy system: final design (v2, 2026-11-04)
 
@@ -42,7 +44,7 @@ running; rules or fixes for one benchmark or task.
 | 10 | **Two fidelity reports, always** | Tests from the policy text favor gold (97 vs 87 of 182); replay against graders favors the pipeline (2 vs 9 of 93 passed runs denied) | change 114 |
 | 11 | **Replay before live** | Replay predicted no gate effect on ITSM and no gain on HANDBOOK with gpt-oss; the HANDBOOK live run confirmed it | changes 104, 106, 108, 110 |
 | 12 | **Ambiguity goes to the policy owner** | ITSM role table vs its graders; "priority … determined automatically". No engine can settle these | changes 114, 118 |
-| 13 | **Every decision is traced** and names its rule, source and evidence | `policy_layer/trace.py`: every run of `harness/run.py` with a policy writes `audit.jsonl`, one line at each decision | code |
+| 13 | **Every decision is traced** and names its rule, source and evidence | `src/polisys/runtime/trace.py`: every run of `harness/run.py` with a policy writes `audit.jsonl`, one line at each decision | code |
 
 ## 3. Architecture
 
@@ -95,9 +97,9 @@ flowchart LR
   RUN --> TR[Trace + audit log]
 ```
 
-| Part | Job | Code in `policy_layer/` | Status |
+| Part | Job | Code in `src/polisys/` | Status |
 |---|---|---|---|
-| Lifecycle hooks | 9 hooks in `CugaAgent`; no hooks = same behavior as before | `backend/hooks/` | Built; PR #1103 open. The audit is not written at `on_task_end` (section 6) |
+| Lifecycle hooks | 9 hooks in `CugaAgent`; no hooks = same behavior as before | `backend/hooks/` of cuga-agent; `hooks.py` here | Built; PR #1103 merged. The audit is not written at `on_task_end` (section 6) |
 | **Policy package** | One versioned file per policy version; replaces two formats | `package/files.py`, `package/model.py` | Built: 84 package files (15 made from text with the skill; the others converted), `validate` and `counts` read them |
 | Offline build, Claude skill | Document → package | `skill/SKILL.md`, `cli.py`, `compile/validate/` | Built for rules, procedures, obligations and policy questions; decision tests come from a second agent that does not read the rules (Task 3.4) |
 | Offline build, pipeline | Same output, no human | `compile/builder.py`, `compile/handlers/`, `compile/rule_repair.py`, `experimental/compile/procedure_compiler.py` | Built and measured on 7 documents with 2 models: it does not replace the skill today (`packages/PIPELINE_VS_SKILL.md`, change 135). `compile_sop` has a known defect: `STEP_LINE` misses `**Step 1:**` and `*` bullets |
@@ -235,7 +237,7 @@ shown in the follow-up as information and is never compared).
   "KILN-{batch}-{fired_on:%d%m%Y}"}, batch: {from: case_fact, field: batch_code, record: "the firing request"}, fired_on:
   {from: case_fact, field: firing_date, record: "the firing request"}}`.
 
-`policy_layer/obligations.py` implements this contract (Task 4.1, change 136).
+`src/polisys/experimental/finish/ledger/` implements this contract (Task 4.1, change 136).
 
 *Points the ledger settled (Task 4.1):*
 
@@ -407,7 +409,7 @@ that helped it. In-sample evidence; the level × model experiment decides (my ca
 none of them changes. They do not all follow the table: the DeepSeek HANDBOOK profile uses the loop, and the gpt-oss HANDBOOK
 profile has no gate. The table is a hypothesis until the level × model experiment.
 
-**Built (Task 5.1, change 139; `policy_layer/levels.py`).** `components_for(level, shape)` is the table: by shape, the level at
+**Built (Task 5.1, change 139; `src/polisys/runtime/levels.py`).** `components_for(level, shape)` is the table: by shape, the level at
 which each component turns on (procedures: rules 1, procedure tools and gate 2, verifier, guide and loop 3; data: rules 1, narrow
 questions 2, verifier and request tracker 3; flow: SOP tracker 2, navigator and verifier 3; rules: rules 1, verifier 3). Level 0
 turns on every check of the shape and no organizer, and runs them in shadow. A run with several shapes gets the union. `auto`
@@ -552,7 +554,7 @@ expander on saved acting calls: procedure recall@1 and @3, must-not recall@5, ex
 metric whose labels the file does not have says "no labels". A method goes live by changing one line in a profile
 (`checkers.router.kind`, `checkers.router.expand`); the gate reads its output without code changes.
 
-**Built (2026-11-05, Task 5.2, fix round 1).** `policy_layer/router.py` holds `Router.select(query, package)`,
+**Built (2026-11-05, Task 5.2, fix round 1).** `src/polisys/checks/router.py` holds `Router.select(query, package)`,
 `Expander.expand(ids, package)`, `Scope` (procedure ids and rules) and a registry by name: routers `agent_opened`, `bm25`,
 `bm25_kev`, `llm_cards`; expanders `next_links` (the gate's scope as measured: the opened procedures, their `next` links and every
 escalation must-not rule) and `k_hops` (`next_links`, then k hops along `refers_to`, `exception_of` and `supersedes`; a cycle ends
@@ -674,7 +676,7 @@ measured behavior silently (mitigation: parity tests; re-baseline first after th
 | `benchmarks/policy_pilot_ledger.jsonl` | Spend |
 | `docs/analysis/2026-11-02-overnight-log.md` | Oracle and names-only oracle, HANDBOOK analysis |
 | `docs/analysis/2026-11-04-graph-and-rule-testing-research.md` | Open-source and published methods |
-| `src/cuga/policy_layer/MODEL.md` (gate repo) | Current policy model |
+| `src/polisys/MODEL.md` | Current policy model |
 | `benchmarks/policy_eval/STABILITY_REPORT.md` | The 10 gate checks, the first run on stable code, and what the experiment plan must decide |
 
 ## Deferred: a general crawler for the listing

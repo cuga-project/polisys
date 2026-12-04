@@ -58,13 +58,13 @@ the CUGA agent use `polisys.hosts.cuga.host_features()`, which gives the empty s
 
 | Host | State |
 |---|---|
-| CUGA agent | Used in every measurement of this system. No released agent has hooks yet: they are in the open pull request cuga-project/cuga-agent#1103, whose registry offers `tool_blocked` and failure reporting (`HookRegistry.FEATURES`), so `host_features()` gives both. Pass `parts.hooks` to `CugaAgent(hooks=[...])`. `polisys.hosts.cuga` wraps tools that come from a tool provider. `polisys.hooks` is a structural copy of `cuga.backend.hooks`. |
+| CUGA agent | Used in every measurement of this system. The hooks came in cuga-project/cuga-agent#1103, which is merged (first tagged in v0.4.6); its registry offers `tool_blocked` and failure reporting (`HookRegistry.FEATURES`), so `host_features()` gives both. Pass `parts.hooks` to `CugaAgent(hooks=[...])`. `polisys.hosts.cuga` wraps tools that come from a tool provider. `polisys.hooks` is a structural copy of `cuga.backend.hooks`. |
 | Other agents | Not tried. Implement the nine calls above, and read the assumptions below. |
 
 Assumptions that are written for the CUGA host and that another host must meet or change:
 
 - **Send-backs.** The obligation ledger assumes the host acts on at most 2 `before_reply` messages per request
-  (`obligations.SEND_BACKS`). A host with another limit needs that constant changed.
+  (`SEND_BACKS` in `experimental/finish/ledger/constants.py`). A host with another limit needs that constant changed.
 - **Run loop.** `sop_loop` replaces the host's `invoke` with its own phases (explore, cases, do). It needs a host that can
   run an agent turn on request and stop writes in a phase.
 - **Note placement.** `notes.brief: message` needs a host that can show a hook's text as the newest message. The host says so
