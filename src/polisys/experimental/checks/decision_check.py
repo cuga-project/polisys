@@ -10,12 +10,11 @@ Two checks, each off unless its option is set:
   rows and its evidence is copied from the request, the policy or the data. Kept problems go back as a note in the
   tool result (a hint; the agent decides).
 - ``one_message`` (code, no model): the second message to the same recipient in one task is held once with a note
-  (one message that covers the records, unless the request or the procedure asks for one per record); the same call
-  again goes through.
+  (one message that covers the records, unless the request or the procedure asks for one per record); a later message
+  with the same tool to that recipient goes through, also with a changed text (another check may ask for one).
 """
 from __future__ import annotations
 
-import json
 from typing import Any, Callable, Dict, List, Optional
 
 from polisys.hooks import AgentHooks
@@ -114,7 +113,7 @@ class DecisionCheckHooks(AgentHooks):
         if strict:
             self.system = self.system.replace("\nAnswer in JSON only:", STRICT + "\nAnswer in JSON only:")
         self.sent: Dict[str, int] = {}  # recipient -> messages sent
-        self.held: set = set()  # calls held once already
+        self.held: set = set()  # (tool, recipient) pairs held once already
 
     def _log(self, **e: Any) -> None:
         if self.audit:
@@ -122,10 +121,6 @@ class DecisionCheckHooks(AgentHooks):
                 self.audit(e)
             except Exception:
                 pass
-
-    @staticmethod
-    def _call_key(tool: str, args: Any) -> str:
-        return tool + json.dumps(args, sort_keys=True, default=str)
 
     # -- one message per recipient (code) -----------------------------------------------------------------------------
 
@@ -139,15 +134,14 @@ class DecisionCheckHooks(AgentHooks):
         if not self.one_message or not isinstance(args, dict) or not self._is_message(tool, args):
             return None
         again = [r for r in recipients(args) if self.sent.get(r)]
-        key = self._call_key(tool, args)
-        if not again or key in self.held:
+        if all((tool, r) in self.held for r in again):  # held once for these recipients: the agent was told
             return None
-        self.held.add(key)
+        self.held.update((tool, r) for r in again)
         self._log(event="one_message_hold", tool=tool, recipients=again)
         return (f"Held once: this would be another message to {', '.join(again[:3])} in this task. If the request or the "
                 "procedure asks for one message (a summary, a report, a request), put all the records in one message "
                 "instead of separate ones. If it asks for one message per record, or this message is about something "
-                "else, send this same call again; it will go through.")
+                "else, send it again; this check will not hold it again.")
 
     def after_tool_call(self, tool: str, args: Dict[str, Any], result: Any) -> Any:
         if self.one_message and isinstance(args, dict) and self._is_message(tool, args) and "error" not in str(result)[:200].lower():

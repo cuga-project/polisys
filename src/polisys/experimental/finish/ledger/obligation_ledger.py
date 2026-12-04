@@ -7,12 +7,12 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Set,
 from polisys.hooks import AgentHooks, HookResult
 from polisys.package.model import Obligation
 from polisys.values import _when
-from polisys.tool_kind import is_write_tool
+from polisys.tool_kind import is_own_tool, is_write_tool
 from polisys.tool_kind import ID_ARG
 from polisys.runtime.trace import HOOK_FAILED, audited_failure, fresh
 from polisys.experimental.finish.ledger.constants import (
     CODE_ARGS, CODE_TOOL, CONVERSATION, DATA_CHARS, FILE_TOOL, FOLLOW_UPS_BY_LEVEL, HELD, IDENTITY_CHARS, MET,
-    MIN_KEY_CHARS, NOTE_PREFIX, NOT_APPLICABLE, ONE_REQUEST, OPEN, POLICY_TOOL_PREFIX, READ_CHARS, SEND_BACKS, SOP_LOOP,
+    MIN_KEY_CHARS, NOTE_PREFIX, NOT_APPLICABLE, ONE_REQUEST, OPEN, READ_CHARS, SEND_BACKS, SOP_LOOP,
     UNBOUND, UNKNOWN, _is_free_text,
 )
 from polisys.experimental.finish.ledger.text import (
@@ -185,7 +185,7 @@ class ObligationLedger(AgentHooks):
         if _failed_call(result):
             return HookResult()
         self.calls.append({"tool": tool, "args": args})
-        if tool.startswith(POLICY_TOOL_PREFIX):
+        if is_own_tool(tool):  # the layer's own tools read the procedures or note decisions, not the case
             return HookResult()
         if not self.is_write(tool) or CODE_TOOL.search(tool) or tool == self.message_tool:
             self._keep_read(tool, args, result)

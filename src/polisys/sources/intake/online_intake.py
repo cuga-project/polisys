@@ -138,6 +138,7 @@ class OnlinePolicyIntake(_FoundRules, _Discovery, _WriteChecks, _MessageChecks, 
         self.overlay = PolicySet()  # online policies in the policy model (one document per record)
         self.notes: List[str] = []  # reminders for the next model call (a reminder never blocks the write)
         self._noted_statements: set = set()  # verifier notes are shown once per statement
+        self._call_notes: Any = None  # (notes, statement marks, source marks) of the call being checked, if it queued notes
         self.refs = (
             ReferenceLedger()
         )  # policy sources the request or data refers to, and whether one was read

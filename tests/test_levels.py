@@ -624,6 +624,21 @@ def test_a_reminder_of_the_rules_is_dropped_when_a_later_stage_blocks_the_call()
     assert parts.components["rules"].notes == []
 
 
+def test_a_reminder_of_the_rules_is_dropped_when_another_hook_blocks_the_call():
+    pkg = package(RULE)
+    pkg.rules[0].level = "remind"
+    parts, _ = build(write_checks_config(1), pkg)
+
+    class Blocker(AgentHooks):
+        def before_tool_call(self, tool, args):
+            return "Stopped by another check."
+
+    registry = HookRegistry([*parts.hooks, Blocker()])
+    assert registry.before_tool_call(TOOL, DENIED) == "Stopped by another check."
+    assert registry.after_tool_call("get_ticket", {"ticket_id": "T1"}, "ok") is None  # no "it was run" note
+    assert parts.components["rules"].notes == []
+
+
 def test_after_repeated_denials_skip_keeps_the_call_blocked_and_it_still_stops_before_the_gate():
     models = Scripted({})
     cfg = config(

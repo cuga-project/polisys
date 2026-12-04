@@ -173,6 +173,7 @@ class RuleSetHooks(_CodeChecks, _RoleCheck, _Brief, _Duties, AgentHooks):
         self.store = FactStore()
         self.request = ""
         self.notes: List[str] = []  # reminders for the next model call (a reminder never blocks the write)
+        self._call_notes: List[str] = []  # the reminders queued for the call being checked (see ``tool_blocked``)
         return HookResult(
             details=[
                 {"rule": "ruleset", "outcome": "info", "reason": f"{len(self.rules)} rules, mode {self.mode}"}
@@ -285,14 +286,22 @@ class RuleSetHooks(_CodeChecks, _RoleCheck, _Brief, _Duties, AgentHooks):
 
     @audited_failure
     def before_tool_call(self, tool: str, args: Dict[str, Any]) -> HookResult:
+        self._call_notes = []
         if not is_write_tool(tool):
             self._last = "n/a"
             return HookResult()
         return self._decide(tool, args, self._checks(tool, args))
 
+    def tool_blocked(self, tool: str, args: Dict[str, Any], message: str) -> None:
+        """Another hook stopped the call, so it did not run: the reminders queued for it (they say "it was run") are
+        dropped, else they would reach the agent with the next tool result."""
+        queued, self._call_notes = self._call_notes, []
+        self.notes[:] = [n for n in self.notes if not any(n is q for q in queued)]
+
     @audited_failure
     def check_code(self, tool: str, args: Dict[str, Any]) -> HookResult:
         """The checks that code decides (typed rules and Cedar), with no model call: the first stage of the write checks."""
+        self._call_notes = []  # a new call: the verifier stage that may follow belongs to it
         if not is_write_tool(tool):
             self._last = "n/a"
             return HookResult()
@@ -367,7 +376,9 @@ class RuleSetHooks(_CodeChecks, _RoleCheck, _Brief, _Duties, AgentHooks):
             lines = [f"POLICY NOTE about your `{tool}` call (it was run):"] + [
                 f"- [{c.rule.get('source', '')}] {c.reason}" for c in soft
             ]
-            self.notes.append("\n".join(lines))
+            note = "\n".join(lines)
+            self.notes.append(note)
+            self._call_notes.append(note)
             return HookResult(details=details)
         if not denied or self.mode == "shadow":
             return HookResult(details=details)
