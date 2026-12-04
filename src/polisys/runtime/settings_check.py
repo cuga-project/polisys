@@ -3,12 +3,13 @@
 Most checks here involve more than one component: a setting that only one component reads, with that component off; two
 components that would do the same thing; a host that lacks what a component needs. A check that needs only the component's
 own settings and the task is in the component's ``build``. The order of the checks is fixed: a profile with two problems
-reports the first one in this order.
+reports the first one in this order. The last check only warns: two or more parts that can send the agent back at its
+final reply, with nothing that coordinates them.
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Dict
+from typing import TYPE_CHECKING, Any, Dict, List
 
 from loguru import logger
 
@@ -187,6 +188,49 @@ def _one_sender_of_follow_ups(a: Assembly) -> None:
         )
 
 
+def _final_reply_senders(a: Assembly) -> List[str]:
+    """The parts of this run that can send the agent back at its final reply (``before_reply``), each named by what
+    turns it on. With a producer, the obligation ledger is the only one that sends follow-ups
+    (``_one_sender_of_follow_ups``); the turns of ``notes.work_method`` stay. Hooks that the host application builds
+    itself (a final review, a checklist of a rules file) are not in the profile and not counted. At level 0 nothing is
+    sent."""
+    from polisys.checks.procedure_monitor import follows_procedures
+    from polisys.guidance.work_method import REPLY_TURNS
+
+    cfg, checkers = a.cfg, a.cfg.checkers
+    if a.level == 0:
+        return []
+    senders = []
+    if ledger_on(cfg):
+        senders.append("obligations.producers (the obligation ledger)")
+    else:
+        if rules_on_package(cfg) and a.pkg is not None:
+            if any(r.type == "duty" for r in a.pkg.rules):
+                senders.append("checkers.rules (open duties)")
+            if follows_procedures(a.pkg, a.resolution.shapes):
+                senders.append("checkers.rules (the procedure monitor)")
+        if cfg.sources.data and checkers.verifier.mode == "on" and checkers.verifier.reply_check is not False:
+            senders.append("checkers.verifier (the online intake's question at the reply)")
+        if cfg.organizers.requirements_tracker.mode == "on":
+            senders.append("organizers.requirements_tracker")
+    turns = (*REPLY_TURNS, "literal_coverage")  # literal_coverage also sends its message at the reply
+    senders += [f"notes.work_method: {name}" for name in cfg.notes.work_method if name in turns]
+    return senders
+
+
+def _two_senders_at_the_final_reply(a: Assembly) -> None:
+    # A warning, not an error: the profile "Rules from data" of docs/components.md has two (the intake's question and
+    # the requirements tracker). Each sender keeps its own count of send-backs, the host joins their messages into one,
+    # and a host that limits send-backs per request (CUGA: 2) shares that limit among them.
+    senders = _final_reply_senders(a)
+    if len(senders) >= 2:
+        logger.warning(
+            "polisys: {} parts can send the agent back at its final reply, and nothing coordinates them: {}",
+            len(senders),
+            "; ".join(senders),
+        )
+
+
 def _every_setting_has_a_reader(a: Assembly) -> None:
     cfg, checkers, organizers = a.cfg, a.cfg.checkers, a.cfg.organizers
     # A setting that only one path reads, with that path off.
@@ -261,6 +305,13 @@ def _every_setting_has_a_reader(a: Assembly) -> None:
             checkers.verifier.proven_only,
             data and checkers.verifier.mode == "on",
             "sources.data with checkers.verifier on",
+        ),
+        (
+            "checkers.verifier.reply_check",
+            checkers.verifier.reply_check is not None,
+            data and checkers.verifier.mode == "on" and not ledger,
+            "sources.data with checkers.verifier on, and no obligations.producers (with a producer, only the "
+            "obligation ledger sends follow-ups)",
         ),
         ("decisions.mode", cfg.decisions.mode == "on", data, "sources.data"),
         (
@@ -357,4 +408,5 @@ CHECKS = (
     _priority_classes_can_rank,
     _request_source_matches_its_readers,
     _brief_placement_fits_the_host,
+    _two_senders_at_the_final_reply,  # a warning: after every check that raises
 )

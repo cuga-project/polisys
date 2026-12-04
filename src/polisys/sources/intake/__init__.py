@@ -56,8 +56,8 @@ def build(a: Assembly) -> Piece:
     hook = OnlinePolicyIntake(
         a.model("intake", checkers.compile),
         verify_writes=verify,
-        # with a producer only the ledger sends follow-ups
-        check_reply=verify and checkers.verifier.reply_check and not a.ledger_on,
+        # unset: on; with a producer only the ledger sends follow-ups (a value set with one raises: settings_check.py)
+        check_reply=verify and checkers.verifier.reply_check is not False and not a.ledger_on,
         request_conditions=checkers.verifier.request_conditions,
         proven_only=checkers.verifier.proven_only,
         unasked_report=checkers.unasked_report,
