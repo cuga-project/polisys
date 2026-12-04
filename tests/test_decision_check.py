@@ -84,3 +84,49 @@ def test_strict_matches_the_row_record_as_a_whole_word():
                            data_fn=lambda: data, decisions=True, strict=True)
     rows = [{"record": "C-1", "action": "act", "reason": "ends this month"}]
     assert h.after_tool_call("record_decisions", {"rows": rows}, "ok") is None  # the quote is about C-10, not C-1
+
+
+def _second_message():
+    h = DecisionCheckHooks(REQUEST, None, one_message=True)
+    first = {"to": "team@example.com", "body": "Renewal notice for C-101 is sent today."}
+    h.before_tool_call("send_email", first)
+    h.after_tool_call("send_email", first, {"ok": True})
+    return h
+
+
+def test_the_hold_is_once_per_recipient_also_when_the_text_changes():
+    h = _second_message()
+    held = h.before_tool_call("send_email", {"to": "team@example.com", "body": "Renewal notice for C-102 is sent today."})
+    assert "this check will not hold it again" in held and "it will go through" not in held
+    changed = {"to": "team@example.com", "body": "Renewals of this week: C-102 is sent today, the rest is done."}
+    assert h.before_tool_call("send_email", changed) is None  # another check may have asked for a new text
+    assert h.before_tool_call("send_email", {"to": ["team@example.com", "lead@example.com"], "body": changed["body"]}) is None
+    h.after_tool_call("send_email", {"to": "lead@example.com", "body": changed["body"]}, {"ok": True})
+    assert "lead@example.com" in h.before_tool_call("send_email", {"to": "lead@example.com", "body": "A second note to the lead."})
+    assert h.before_tool_call("post_message", {"to": "team@example.com", "body": "The same team on another tool."})
+
+
+def test_with_the_report_check_the_joined_block_asks_for_one_thing_and_the_changed_text_goes_through():
+    from polisys.hooks import HookRegistry
+    from polisys.sources.intake.online_intake import OnlinePolicyIntake
+    from polisys.tool_kind import is_write_tool
+
+    def model(system, user):
+        named = "was skipped" in user
+        return json.dumps({"names_skipped": named, "asked": False, "summary": True,
+                           "skipped_items": ["C-103 was skipped because it opted out"] if named else []})
+
+    intake = OnlinePolicyIntake(model, wait_s=0.1, verify_writes=False, check_reply=False, read_before_write=False,
+                                unasked_report="deny")
+    check = DecisionCheckHooks(REQUEST, is_write=is_write_tool, one_message=True)
+    registry = HookRegistry([intake, check])
+    registry.on_user_message(REQUEST, "t")
+    first = {"to": "team@example.com", "body": "Renewal notice for C-101 is sent today, nothing else is open."}
+    assert registry.before_tool_call("send_email", first) is None
+    registry.after_tool_call("send_email", first, {"id": "m1"})
+    second = {"to": "team@example.com", "body": "Renewals of this week: C-103 was skipped because it opted out, the rest is done."}
+    joined = registry.before_tool_call("send_email", second)
+    assert "Change only the text of this call" in joined and "Held once" in joined
+    assert "send this same call again" not in joined and "it will go through" not in joined
+    changed = {"to": "team@example.com", "body": "Renewals of this week: C-102 is sent today, the rest is done."}
+    assert registry.before_tool_call("send_email", changed) is None  # what the report check asked for now goes through
