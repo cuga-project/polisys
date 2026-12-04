@@ -93,3 +93,17 @@ _PARTS = ("rule_types", "seen", "code_checks", "role_check", "brief", "duties", 
 
 # A name of one of the parts, read on first use: ``polisys.checks.rules`` was one module before 2026-11.
 __getattr__ = names_of(__name__, *(f"{__name__}.{part}" for part in _PARTS), "polisys.tool_kind", "polisys.values")
+
+if TYPE_CHECKING:  # the same names for type checkers and editors; a run gets them from ``__getattr__``, on first use
+    from polisys.checks.rules.rule_types import (
+        CHECKER, FREE_TEXT, ID_VALUE, MAX_SAME_DENY, RULE_TYPES, SCOPE_MIN, Check,
+    )
+    from polisys.checks.rules.seen import Facts
+    from polisys.checks.rules.duties import DUTY_VERBS, duty_tools
+    from polisys.checks.rules.rule_set_hooks import RuleSetHooks
+    from polisys.checks.rules.duty_obligations import obligations_from_duties
+
+__all__ = [
+    "build", "CHECKER", "FREE_TEXT", "ID_VALUE", "MAX_SAME_DENY", "RULE_TYPES", "SCOPE_MIN", "Check", "Facts",
+    "DUTY_VERBS", "duty_tools", "RuleSetHooks", "obligations_from_duties",
+]

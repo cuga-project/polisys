@@ -214,3 +214,33 @@ _PARTS = ("constants", "text", "value_patterns", "cases", "values", "call_check"
 
 # A name of one of the parts, read on first use: ``polisys.experimental.finish.ledger`` was one module before 2026-11.
 __getattr__ = names_of(__name__, *(f"{__name__}.{part}" for part in _PARTS))
+
+if TYPE_CHECKING:  # the same names for type checkers and editors; a run gets them from ``__getattr__``, on first use
+    from polisys.experimental.finish.ledger.constants import (
+        ADDRESS_ARGS, CODE_ARGS, CODE_TOOL, FILE_TOOL, FOLLOW_UPS_BY_LEVEL, FREE_TEXT_ARG, IDENTITY_CHARS, MAX_CASES,
+        MAX_LINES, MAX_VALUE_CHARS, MIN_EVIDENCE_CHARS, MIN_KEY_CHARS, MIN_VALUE_CHARS, NOTE_PREFIX, POLICY_TOOL_PREFIX,
+        QUOTE_CHARS, REDACTED, SECRET_ARG, SEND_BACKS, SHOWN_REASON_CHARS, TEMPLATE_REF, WRITES_IN_CODE,
+        WRITES_IN_SHELL,
+    )
+    from polisys.experimental.finish.ledger.text import fold, is_quote, quoted_spans
+    from polisys.experimental.finish.ledger.value_patterns import Token
+    from polisys.experimental.finish.ledger.cases import (
+        FIND_CASES, KNOWN_CASES, SYSTEM, USER, BindingError, Case, bind_cases, cards_of, fact_id, known_from_loop,
+        stated_id,
+    )
+    from polisys.experimental.finish.ledger.values import plan_of, resolve_values
+    from polisys.experimental.finish.ledger.call_check import (
+        CallOutcome, Checked, arg_outcome, check_calls, gaps_of, match,
+    )
+    from polisys.experimental.finish.ledger.follow_up import Item, follow_up_text
+    from polisys.experimental.finish.ledger.obligation_ledger import ObligationLedger
+
+__all__ = [
+    "Settings", "build", "ADDRESS_ARGS", "CODE_ARGS", "CODE_TOOL", "FILE_TOOL", "FOLLOW_UPS_BY_LEVEL", "FREE_TEXT_ARG",
+    "IDENTITY_CHARS", "MAX_CASES", "MAX_LINES", "MAX_VALUE_CHARS", "MIN_EVIDENCE_CHARS", "MIN_KEY_CHARS",
+    "MIN_VALUE_CHARS", "NOTE_PREFIX", "POLICY_TOOL_PREFIX", "QUOTE_CHARS", "REDACTED", "SECRET_ARG", "SEND_BACKS",
+    "SHOWN_REASON_CHARS", "TEMPLATE_REF", "WRITES_IN_CODE", "WRITES_IN_SHELL", "fold", "is_quote", "quoted_spans",
+    "Token", "FIND_CASES", "KNOWN_CASES", "SYSTEM", "USER", "BindingError", "Case", "bind_cases", "cards_of", "fact_id",
+    "known_from_loop", "stated_id", "plan_of", "resolve_values", "CallOutcome", "Checked", "arg_outcome", "check_calls",
+    "gaps_of", "match", "Item", "follow_up_text", "ObligationLedger",
+]
