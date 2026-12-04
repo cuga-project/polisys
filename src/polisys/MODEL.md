@@ -41,7 +41,7 @@ flowchart LR
 | `Verdict` | The result of one check | `outcome` (allow, deny, remind, follow_up), `rule_id`, `checker`, `reason`, `remedy`, `latency_ms` |
 | `CoverageItem` | What became of a statement, or why nothing did | `statement_id`, `kind`, `reason` |
 | `PolicyBuild` | The output of a build; what the runtime loads | `version`, `rules`, `procedures`, `links`, `definitions`, `coverage`, `validation`, `generator` |
-| `Obligation` | Work the policy requires, matched against what the agent did. Status will live in the ledger (not built yet) | `id`, `origin`, `scope`, `effect`, `values`, `check`, `level`, `source` |
+| `Obligation` | Work the policy requires, matched against what the agent did. Its status lives in the obligation ledger (`experimental/finish/ledger/`) | `id`, `origin`, `scope`, `effect`, `values`, `check`, `level`, `source` |
 | `PolicyPackage` | One policy in one JSON file, `schema: "policy-package/1"` | `version`, `policy_hash`, `generator`, `documents`, `rules`, `procedures`, `obligations`, `global`, `links`, `coverage`, `validation`, `policy_questions`, `tests`, `extra` |
 
 `PolicyBuild.generator` and `PolicyPackage.generator` record who built it: `{"kind": "pipeline" | "skill", "harness": ..., "model": ...}`.
@@ -128,8 +128,9 @@ holidays: [ISO date]}`; `definitions` `[{term, meaning, source}]`. Another key i
 (`unknown_field`); a value of another shape crashes the store or is lost, so `validate` reports `invalid_field`. The guide
 and the SOP loop read `procedures` as a build: a step needs `action` (a tool of the tool list, or `reply`) to be stopped on.
 
-**Obligation values and their matching** (design section 5, "Value binding"; no ledger exists yet: Task 4.1 implements this
-contract, and `validate` already checks what it can). `values` maps a name to `{"from": origin, ...}`. Origins: `literal`
+**Obligation values and their matching** (design section 5, "Value binding"; the obligation ledger in
+`experimental/finish/ledger/` implements this contract, and `validate` checks what it can). `values` maps a name to
+`{"from": origin, ...}`. Origins: `literal`
 (`value`), `template` (`pattern`), `computed` (`fn`, `args?`), `case_fact` (`field`, `record`), `request` (`about`).
 `effect.match` maps an argument of the tool to `{"pattern": text}`; the text holds `{name}` or `{name:format}` for values of
 the obligation (`{{` and `}}` are braces). A value is **matched** when a pattern names it, directly or through a matched

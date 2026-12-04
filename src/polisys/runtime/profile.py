@@ -237,8 +237,8 @@ class PolicyConfig:
 def ledger_on(cfg: PolicyConfig) -> bool:
     """The obligation ledger is on when the profile names a producer. Then it is the only part that sends follow-ups: the
     requirements tracker is refused (``runtime/settings_check.py``), the procedure monitor and the duty rules keep their records and send
-    nothing, the intake's check of the reply is off (its write checks stay), and the old request checklist (``deliverables``)
-    is the producer ``request``."""
+    nothing, the intake's check of the reply is off (its write checks stay), and the old request checklist
+    (``request_checklist``) is the producer ``request``."""
     return bool(cfg.obligations.producers)
 
 

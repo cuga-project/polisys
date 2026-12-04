@@ -16,9 +16,10 @@ what is known of its values.
 the cases with quoted evidence, each with its procedure, its decision branch, the answers to ``scope.when`` and the values.
 ``request`` obligations open at the user message, ``duty`` obligations at their trigger (``scope.trigger``: ``tools`` and
 ``when``, tested on the trigger call's arguments; a call before the trigger does not do the duty). The producers (Task 4.2)
-make them: ``package.obligations_from_package``, ``ruleset.obligations_from_duties`` and, at the first user message through
-``request_producer``, ``deliverables.obligations_from_request``. The items of a request and of duties need no case, so a failed
-binding stops only the package items. An obligation with no case stays ``unbound`` and is never shown.
+make them: ``package.obligations_from_package``, ``duty_obligations.obligations_from_duties`` (``checks/rules/``) and, at
+the first user message through ``request_producer``, ``request_checklist.obligations_from_request``. The items of a request
+and of duties need no case, so a failed binding stops only the package items. An obligation with no case stays
+``unbound`` and is never shown.
 
 **Status of an item.**
 

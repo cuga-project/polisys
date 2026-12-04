@@ -538,7 +538,7 @@ def test_may_deny_false_only_inside_the_rule_dict_also_reminds():
 
 @pytest.mark.parametrize("state", [{}, {"may_deny": True}, {"may_deny": False}])
 def test_may_deny_state_of_a_flat_rule_is_restored_exactly(state):
-    """ruleset._may_deny treats absent and True differently, for example on grounded_values."""
+    """RuleSetHooks._may_deny treats absent and True differently, for example on grounded_values."""
     raw = {"id": "x", "type": "grounded_values", **state}
     assert to_build(from_build({"rules": [raw]}))["rules"][0] == raw
 
