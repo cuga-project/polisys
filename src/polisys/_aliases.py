@@ -2,8 +2,12 @@
 Old paths that nothing imported any more were removed in 2026-12.
 
 ``import polisys.ruleset`` still works and gives the module ``polisys.checks.rules`` itself (the same object, not a
-copy), so a patch through an old path changes the code that runs. New code uses the new paths. ``polisys.runtime`` and
-``polisys.package`` are folders now and answer for their old names themselves (their ``__init__``).
+copy), so a patch through an old path is a patch of the module at the new path. It changes the code that runs only where
+that code reads the name from that module. A module that is still one file does (``polisys.counts``). A module that
+became a folder of parts does not: the old path gives the folder's ``__init__``, and the code is in the parts, which
+hold their own names. Patch the part that reads the name (``polisys.checks.rules.rule_set_hooks.is_write_tool``, not
+``polisys.ruleset.is_write_tool``). New code uses the new paths. ``polisys.runtime`` and ``polisys.package`` are folders
+now and answer for their old names themselves (their ``__init__``).
 """
 
 from __future__ import annotations

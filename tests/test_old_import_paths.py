@@ -45,12 +45,36 @@ def test_an_old_path_gives_the_module_at_the_new_path_itself(old):
     assert new.__name__ == new.__spec__.name == OLD_TO_NEW[old]  # the old path leaves no mark on the module
 
 
-def test_a_patch_through_an_old_path_changes_the_code_that_runs(monkeypatch):
-    from polisys.checks import rules
+def test_a_patch_through_an_old_path_reaches_the_code_of_a_module_that_is_still_one_file(monkeypatch):
+    # ``counts`` is one file at its new path: the old path gives that module, and its code reads the patched name.
+    from polisys.compile.counts import package_counts
+    from polisys.package import load_package
 
-    marker = object()
-    monkeypatch.setattr("polisys.ruleset.is_write_tool", marker)
-    assert rules.is_write_tool is marker
+    pkg = load_package(Path(__file__).parents[1] / "examples" / "facilities_desk" / "package.json")
+    seen = []
+    monkeypatch.setattr("polisys.counts.statement_outcomes", lambda p: seen.append(p) or {})
+    assert package_counts(pkg)["statements_with_outcome"] == 0
+    assert seen == [pkg]
+
+
+def test_a_patch_through_an_old_path_does_not_reach_the_code_in_a_part(monkeypatch):
+    # ``ruleset`` is the folder ``checks/rules/``: the old path gives its ``__init__``, and the code is in the parts,
+    # which hold their own names. A patch reaches the code only in the part that reads the name.
+    from polisys.checks.rules import RuleSetHooks
+
+    hooks = RuleSetHooks([], [])
+    asked = []
+
+    def is_write_tool(name):
+        asked.append(name)
+        return False
+
+    monkeypatch.setattr("polisys.ruleset.is_write_tool", is_write_tool)
+    hooks.before_tool_call("create_ticket", {})
+    assert asked == []
+    monkeypatch.setattr("polisys.checks.rules.rule_set_hooks.is_write_tool", is_write_tool)
+    hooks.before_tool_call("create_ticket", {})
+    assert asked == ["create_ticket"]
 
 
 def test_every_module_of_the_flat_layout_is_in_the_table_or_kept_its_path():
