@@ -93,7 +93,6 @@ class ObligationLedger(AgentHooks):
         self._read_chars = 0
         self._replies = 0
         self._bound = False
-        self._failed_binding = False
         self._final = False  # the loop's finish turn
         self._known: Optional[List[Dict[str, Any]]] = None
         self._loop_log: Optional[Sequence[Dict[str, Any]]] = None
@@ -324,7 +323,6 @@ class ObligationLedger(AgentHooks):
                 self.model, self.request, data, self.cards, known=known, policy=self.policy_text
             )
         except BindingError as exc:
-            self._failed_binding = True
             self._record(hook, "", "binding", "error", f"no follow-up: {exc}", "model")
             return
         grounded = [c for c in cases if c.grounded]

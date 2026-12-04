@@ -44,7 +44,6 @@ BOLD_LEAD = re.compile(r"^\*\*(.+?)\*\*\s*(.*)$")
 ABBREV = re.compile(r"\b(e\.g|i\.e|etc|vs|no|U\.S|Inc|Ltd|Corp|approx|incl|Dr|Mr|Mrs|Ms|Jr|Sr|Prof)\.", re.I)
 SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z§(\"'`])")
 DOCLING_SUFFIXES = {".pdf", ".docx", ".html", ".htm", ".pptx"}
-TEXT_SUFFIXES = {".md", ".markdown", ".txt"}
 
 
 def clean(text: str) -> str:

@@ -108,8 +108,9 @@ The rules of this layout are a test: `tests/test_layout.py`.
 
 ## 7. Old names
 
-Until November 2026 all modules were in one flat folder. Every old import path still works (`_aliases.py` has the full
-table). These modules also changed their name, so older notes and results use the name on the left:
+Until November 2026 all modules were in one flat folder. The old import paths that are still in use keep working
+(`_aliases.py` has the table); those that nothing imported were removed in December 2026, `cedar_engine` and `adapters`
+among them. These modules also changed their name, so older notes and results use the name on the left:
 
 | Old name | Now |
 |---|---|

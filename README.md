@@ -165,7 +165,7 @@ src/polisys/
   tool_kind.py    which tools read and which write, from their names
   values.py       how values are compared: folded text, numbers, dates, conditions
   skill/SKILL.md  the compile skill for an agent
-  _aliases.py     old module paths of the flat layout; they still import
+  _aliases.py     old module paths of the flat layout that are still in use
 tests/            the suite (offline; models are scripted)
 examples/         a made-up policy, two profiles and a quickstart
 docs/             design, hook contract, components

@@ -115,7 +115,7 @@ Profiles with a held-out gain:
 | Data overview: every record of the task's apps, one line each, at every model call; an index of short fields above `max_chars` (`experimental/guidance/records_view.py`) | none: the host builds `RecordsViewHooks` | Experimental | Same runs: part of every best profile; showing only the records in the agent's context instead cost 1.5 to 3.4 points of strict pass (failed the no-harm rule once) |
 | Final review: one model call before the first reply; a missing item is kept only with a copied request sentence of 4+ words; `narrow` also accepts skips decided by a record's own data (`experimental/finish/finish_review.py`) | none: the host builds `FinishReviewHooks` | Experimental | Same runs: fired in about 15% of runs, about +0.6 points; `keep_skips` dropped a needed update in one round and is off |
 | Navigator | `organizers.navigator` | Experimental | Offline replay only |
-| SOP planner, procedure compiler | none | Experimental | Nothing imports them; the planner is a dropped spike |
+| SOP planner | none | Experimental | Nothing imports it; a dropped spike |
 
 ## SOP adherence (added 2026-11-02)
 

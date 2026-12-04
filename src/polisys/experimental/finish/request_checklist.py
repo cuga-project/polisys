@@ -78,7 +78,6 @@ KIND_STOP = {
     "an",
     "the",
 }
-STOP_VALUES = {"new", "open", "none", "true", "false", "other", "all", "yes", "no"}
 MAX_FOLLOWUPS = 1
 
 
@@ -308,9 +307,6 @@ REQUEST_USER = USER.replace(
     "Only what the request says. Return",
 )
 MIN_QUOTE_CHARS = 8
-ADDRESS_ARGS = (
-    "to",
-)  # the one argument that holds an address of the message, when the request names one address
 
 
 def _string_args(spec: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:

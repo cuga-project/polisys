@@ -1,4 +1,5 @@
 """Old module paths. Until 2026-11 every module sat in one flat folder; this table names where each one is now.
+Old paths that nothing imported any more were removed in 2026-12.
 
 ``import polisys.ruleset`` still works and gives the module ``polisys.checks.rules`` itself (the same object, not a
 copy), so a patch through an old path changes the code that runs. New code uses the new paths. ``polisys.runtime`` and
@@ -14,44 +15,27 @@ import sys
 from typing import Optional
 
 OLD_TO_NEW = {
-    "polisys.adapters": "polisys.hosts",
-    "polisys.adapters.cuga": "polisys.hosts.cuga",
     "polisys.builder": "polisys.compile.builder",
-    "polisys.cedar_engine": "polisys.checks.cedar",
-    "polisys.classify": "polisys.compile.classify",
     "polisys.counts": "polisys.compile.counts",
     "polisys.decisions": "polisys.checks.decisions",
-    "polisys.default_values": "polisys.experimental.checks.default_values",
     "polisys.deliverables": "polisys.experimental.finish.request_checklist",
     "polisys.detectors": "polisys.sources.detectors",
     "polisys.documents": "polisys.compile.documents",
     "polisys.dry_run": "polisys.runtime.dry_run",
     "polisys.facts": "polisys.checks.facts",
-    "polisys.followups": "polisys.finish.followups",
-    "polisys.guard_code": "polisys.experimental.checks.guard_code",
     "polisys.handlers": "polisys.compile.handlers",
     "polisys.handlers.links": "polisys.compile.handlers.links",
-    "polisys.handlers.procedure_rules": "polisys.compile.handlers.procedure_rules",
-    "polisys.handlers.procedures": "polisys.compile.handlers.procedures",
-    "polisys.handlers.prose": "polisys.compile.handlers.prose",
-    "polisys.handlers.tables": "polisys.compile.handlers.tables",
     "polisys.intake": "polisys.sources.intake",
     "polisys.levels": "polisys.runtime.levels",
-    "polisys.listing": "polisys.sources.listing",
     "polisys.model": "polisys.package.model",
     "polisys.obligations": "polisys.experimental.finish.ledger",
     "polisys.policy_config": "polisys.runtime.profile",
-    "polisys.policy_lines": "polisys.experimental.guidance.policy_lines",
-    "polisys.procedure_compiler": "polisys.experimental.compile.procedure_compiler",
     "polisys.procedure_guide": "polisys.experimental.guidance.procedure_guide",
     "polisys.procedure_monitor": "polisys.checks.procedure_monitor",
-    "polisys.procedure_push": "polisys.experimental.guidance.procedure_push",
     "polisys.procedure_store": "polisys.experimental.guidance.procedure_store",
-    "polisys.read_first": "polisys.experimental.guidance.read_first",
     "polisys.references": "polisys.sources.references",
     "polisys.requirements": "polisys.finish.requirements",
     "polisys.router": "polisys.checks.router",
-    "polisys.rule_repair": "polisys.compile.rule_repair",
     "polisys.ruleset": "polisys.checks.rules",
     "polisys.sop_loop": "polisys.experimental.organizers.sop_loop",
     "polisys.sop_navigator": "polisys.experimental.organizers.sop_navigator",
@@ -59,15 +43,12 @@ OLD_TO_NEW = {
     "polisys.sop_retrieval": "polisys.checks.retrieval",
     "polisys.sop_tracker": "polisys.experimental.organizers.sop_tracker",
     "polisys.store_gate": "polisys.experimental.checks.gate",
-    "polisys.structure": "polisys.compile.structure",
-    "polisys.tool_notes": "polisys.experimental.guidance.tool_notes",
     "polisys.trace": "polisys.runtime.trace",
     "polisys.tracker": "polisys.finish.requirements_tracker",
     "polisys.validate": "polisys.compile.validate",
     "polisys.verifier": "polisys.checks.verifier",
-    "polisys.work_method": "polisys.guidance.work_method",
 }
-_FOLDERS = ("polisys.adapters", "polisys.handlers")  # old folders: a module under one moved with it
+_FOLDERS = ("polisys.handlers",)  # an old folder: a module under it moved with it
 
 
 def new_path(name: str) -> Optional[str]:
