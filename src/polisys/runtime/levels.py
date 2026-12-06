@@ -646,6 +646,9 @@ class WriteChecks(AgentHooks):
     def after_tool_call(self, tool: str, args: Dict[str, Any], result: Any) -> Any:
         return self._fan("after_tool_call", tool, args, result)
 
+    def tool_blocked(self, tool: str, args: Dict[str, Any], message: str) -> None:
+        self._fan("tool_blocked", tool, args, message)  # a reminder of the rules stage must not say the call "was run"
+
     def before_reply(self, answer: str) -> Any:
         return self._fan("before_reply", answer)
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 
-from polisys.tool_kind import ID_ARG
+from polisys.tool_kind import ID_ARG, OWN_TOOL_PREFIX
 
 UNBOUND, OPEN, MET, NOT_APPLICABLE, HELD, UNKNOWN, WRONG = (
     "unbound",
@@ -60,7 +60,7 @@ WRITES_IN_SHELL = re.compile(
     re.I,
 )
 TEMPLATE_REF = re.compile(r"\btemplate\s+#?\s*([\w.-]*\d[\w.-]*)", re.I)
-POLICY_TOOL_PREFIX = "policy__"  # the procedure store's own tools: they read the SOP, not the case
+POLICY_TOOL_PREFIX = OWN_TOOL_PREFIX  # the procedure store's own tools: they read the SOP, not the case
 NOTE_PREFIX = "[Policy note"
 
 _QUOTES = dict.fromkeys(map(ord, "\"`‘’‚‛“”„‟′″"), "'")

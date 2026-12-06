@@ -10,7 +10,7 @@ from polisys.hooks import HookResult
 from polisys.checks.decisions import action_text, has_limit
 from polisys.runtime.trace import audited_failure, emit
 from polisys.llm import today_line
-from polisys.sources.intake.decisions import OWN_TOOLS
+from polisys.tool_kind import is_own_tool
 from polisys.sources.intake.prompts import (
     MAX_SAME_DENY, PROVEN_ONLY, REQUEST_CONDITIONS, RETRY_RULE, SKIP_AFTER_CAP, VERIFY_SYSTEM, VERIFY_USER, _json,
     _with_statements,
@@ -173,6 +173,7 @@ class _WriteChecks:
 
     def _unused_read_tools(self, limit: int = 8) -> List[str]:
         specs = [t for t in self.tool_specs or [] if t.get("name") and not self.is_write(t["name"])]
+        specs = [t for t in specs if not is_own_tool(t["name"])]  # the layer's own tools are not tools of the task
         # With a large catalogue (specs carry their "app"), suggest only apps the agent already works in.
         app_of = {t.get("name"): t.get("app") for t in self.tool_specs or [] if t.get("app")}
         used_apps = {app_of[c] for c in self.called if c in app_of}
@@ -235,14 +236,32 @@ class _WriteChecks:
         import time as _time
 
         t0, n = _time.monotonic(), len(self.records)
+        self._call_notes = None
+        notes, noted, refs = len(self.notes), set(self._noted_statements), set(self._ref_noted)
         res = self._before_tool_call(tool, args)
+        queued = self.notes[notes:]
+        if queued:  # the reminders of this call, and the marks that show each of them once (see ``tool_blocked``)
+            self._call_notes = (queued, self._noted_statements - noted, self._ref_noted - refs)
         for r in self.records[n:]:  # the decision records of this call carry the check time
             if r.get("hook") == "before_tool_call":
                 r["check_ms"] = round((_time.monotonic() - t0) * 1000)
         return res
 
+    def tool_blocked(self, tool: str, args: Dict[str, Any], message: str) -> None:
+        """A hook stopped the call, so it did not run: the reminders queued for it (they say it was run) are dropped, and
+        each may be shown again at a later write."""
+        if self.enforcer is not None:
+            self.enforcer.tool_blocked(tool, args, message)
+        call, self._call_notes = self._call_notes, None
+        if call is None:
+            return
+        queued, noted, refs = call
+        self.notes[:] = [n for n in self.notes if not any(n is q for q in queued)]
+        self._noted_statements -= noted
+        self._ref_noted -= refs
+
     def _before_tool_call(self, tool: str, args: Dict[str, Any]) -> HookResult:
-        if tool in OWN_TOOLS or not self.is_write(tool):  # the layer's own tools are not the agent's writes
+        if is_own_tool(tool) or not self.is_write(tool):  # the layer's own tools are not the agent's writes
             return HookResult()
         stop = self._message_checks(tool, args)
         if stop is not None:
