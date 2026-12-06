@@ -440,7 +440,7 @@ def exception_links(pkg: PolicyPackage) -> Dict[str, List[str]]:
 def obligations_from_package(pkg: PolicyPackage, case: Any = None) -> List[Obligation]:
     """The obligations of the producer ``package`` (design section 5): the obligations the package holds, with no change.
 
-    With a ``case`` (anything with a ``procedure`` attribute, such as ``obligations.Case``), only the ones that apply to it: an
+    With a ``case`` (anything with a ``procedure`` attribute, such as the ledger's ``Case``), only the ones that apply to it: an
     obligation of ``package`` or ``data`` origin whose ``scope.procedure`` is the case's procedure or is not set (it applies
     to every case). Obligations of ``request`` and ``duty`` origin open at the user message and at their trigger, not per
     case, so they are given with every case. With no case: all of them, which is what the ledger takes and binds itself."""

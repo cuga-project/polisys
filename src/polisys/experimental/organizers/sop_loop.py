@@ -285,7 +285,7 @@ class SopLoop:
         otherwise it stays a note and the case is followed."""
         self.mode = mode
         self.require_evidence = require_evidence
-        # mode "discovery": per case, retrieve the procedure from the SOP index (sop_retrieval.SopIndex) and show
+        # mode "discovery": per case, retrieve the procedure from the SOP index (checks/retrieval.py, SopIndex) and show
         # its expanded checklist; no model decisions; one work turn for all cases.
         self.index = index
         self.model = model

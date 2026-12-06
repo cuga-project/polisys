@@ -181,7 +181,8 @@ def check_notes(
     is_write: Optional[Callable[[str], bool]] = None,
 ) -> tuple[List[Note], List[Dict[str, str]]]:
     """The notes that pass the checks, and why each other one was dropped. ``conflicts``: the model's list of arguments
-    whose policy list differs from the tool's own. ``is_write``: which tools change the system (default: ``ruleset``'s)."""
+    whose policy list differs from the tool's own. ``is_write``: which tools change the system (default:
+    ``tool_kind.is_write_tool``)."""
     if is_write is None:
         from polisys.tool_kind import is_write_tool as is_write
     kept: List[Note] = []

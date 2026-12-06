@@ -16,7 +16,7 @@ company often keeps the rubric or the answers in the same folder as the policy: 
 (the test writer) also works in a clean folder, with only the files named there.
 
 You turn policy documents into one **policy package**: one JSON file, `schema: "policy-package/1"`, that the CUGA policy
-layer loads and enforces. The model behind it is in `src/cuga/policy_layer/MODEL.md`; read its sections on the package
+layer loads and enforces. The model behind it is in `src/polisys/MODEL.md`; read its sections on the package
 and on statement types first. You use plain files and the CLI below, in any harness (Claude Code, Bob, Codex, CUGA itself)
 with any model. The work is done when `validate` reports `0 errors`. (A build file of the older pipeline format still
 validates with `validate build.json --tools tools.json --set set.json`; this skill makes packages.)

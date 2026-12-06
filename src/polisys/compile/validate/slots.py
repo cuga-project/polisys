@@ -104,7 +104,7 @@ def _is_scalars(v: Any) -> Optional[str]:
 
 
 def _is_number(v: Any) -> Optional[str]:
-    """A number, or text that holds one: what ``ruleset._number`` reads."""
+    """A number, or text that holds one: what ``values._number`` reads."""
     if isinstance(v, (int, float, str)) and _number(v) is not None:
         return None
     return f": must be a number, got {_show(v)}"
@@ -218,7 +218,7 @@ DATE_LIKE = re.compile(  # a value that reads as a date: 2025-02-25, 2025-02, 02
     rf"|\b({MONTHS})[a-z]*\.?\s+\d{{1,2}}\b|\b\d{{1,2}}\s+({MONTHS})[a-z]*\b",
     re.I,
 )
-# What ``record_condition`` needs as ``value``, by ``op`` (``ruleset._condition``). ``empty`` ignores it.
+# What ``record_condition`` needs as ``value``, by ``op`` (``values._condition``). ``empty`` ignores it.
 VALUE_KIND = {
     "in": "values",
     "contains": "scalar",
