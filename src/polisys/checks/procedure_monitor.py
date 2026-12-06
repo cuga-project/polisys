@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 from polisys.hooks import AgentHooks, HookResult
 
-from polisys.package.model import Procedure, Step, step_text
+from polisys.package.model import PolicyPackage, Procedure, Step, step_text
 from polisys.tool_kind import is_write_tool
 from polisys.runtime.trace import fresh
 from polisys.runtime.context import Piece
@@ -147,13 +147,18 @@ class ProcedureMonitor(AgentHooks):
 # -- wiring: what build_runtime adds to a run for this component (runtime/registry.py) ----------------------------------
 
 
+def follows_procedures(pkg: PolicyPackage, shapes: List[str]) -> bool:
+    """Whether the monitor has procedures to follow in a run of these shapes (``build`` adds no hook otherwise)."""
+    if not pkg.procedures:  # most rule lists have no procedures: nothing to follow, as in the old wiring
+        return False
+    # a declared rule list: its procedures are the policy's sections, and no step is "still missing"
+    return not ("rules" in shapes and not {"procedures", "flow"} & set(shapes))
+
+
 def build(a: Assembly) -> Optional[Piece]:
     pkg = a.package("procedure_monitor")
-    if not pkg.procedures:  # most rule lists have no procedures: nothing to follow, as in the old wiring
+    if not follows_procedures(pkg, a.resolution.shapes):
         return None
-    shapes = a.resolution.shapes
-    if "rules" in shapes and not {"procedures", "flow"} & set(shapes):
-        return None  # a declared rule list: its procedures are the policy's sections, and no step is "still missing"
     return Piece(
         hooks=[
             ProcedureMonitor(pkg.procedures, tools_in_run=a.ctx.tools_in_run, follow_up=not a.ledger_on)

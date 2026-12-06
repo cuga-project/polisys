@@ -56,8 +56,8 @@ def build(a: Assembly) -> Piece:
     hook = OnlinePolicyIntake(
         a.model("intake", checkers.compile),
         verify_writes=verify,
-        # with a producer only the ledger sends follow-ups
-        check_reply=verify and checkers.verifier.reply_check and not a.ledger_on,
+        # unset: on; with a producer only the ledger sends follow-ups (a value set with one raises: settings_check.py)
+        check_reply=verify and checkers.verifier.reply_check is not False and not a.ledger_on,
         request_conditions=checkers.verifier.request_conditions,
         proven_only=checkers.verifier.proven_only,
         unasked_report=checkers.unasked_report,
@@ -101,3 +101,23 @@ _PARTS = ("prompts", "found_rules", "discovery", "write_checks", "message_checks
 
 # A name of one of the parts, read on first use: ``polisys.sources.intake`` was one module before 2026-11.
 __getattr__ = names_of(__name__, *(f"{__name__}.{part}" for part in _PARTS), "polisys.checks.facts")
+
+if TYPE_CHECKING:  # the same names for type checkers and editors; a run gets them from ``__getattr__``, on first use
+    from polisys.sources.intake.prompts import (
+        CHANGE_QUERIES, DISCOVERY_QUERIES, DISCOVERY_TOOL, DONE_FACTS_CHARS, DONE_USER, EXTRACT_SYSTEM, EXTRACT_USER,
+        EXTRACT_USER_SUPERSEDES, ID_KEYS, LONG_TEXT_CHARS, MAX_BATCH_CHARS, MAX_DETECT_RECORDS, MAX_KNOWN_RULES,
+        MAX_RECORD_CHARS, MAX_SAME_DENY, MIN_TEXT_CHARS, OWN_ID_CHARS, OWN_TEXT_CHARS, POLICY_WORDS, PROVEN_ONLY,
+        REPORT_SYSTEM, REPORT_TEXT_CHARS, REPORT_USER, REQUEST_CONDITIONS, REQUEST_POLICY, RETRY_RULE, SKIP_AFTER_CAP,
+        TOOL_DOC_CHARS, UNDO_SYSTEM, UNDO_USER, VERIFY_SYSTEM, VERIFY_USER, discovery_tools, stated_today,
+    )
+    from polisys.sources.intake.message_checks import long_text, scalar_values
+    from polisys.sources.intake.online_intake import OnlinePolicyIntake
+
+__all__ = [
+    "build", "CHANGE_QUERIES", "DISCOVERY_QUERIES", "DISCOVERY_TOOL", "DONE_FACTS_CHARS", "DONE_USER", "EXTRACT_SYSTEM",
+    "EXTRACT_USER", "EXTRACT_USER_SUPERSEDES", "ID_KEYS", "LONG_TEXT_CHARS", "MAX_BATCH_CHARS", "MAX_DETECT_RECORDS",
+    "MAX_KNOWN_RULES", "MAX_RECORD_CHARS", "MAX_SAME_DENY", "MIN_TEXT_CHARS", "OWN_ID_CHARS", "OWN_TEXT_CHARS",
+    "POLICY_WORDS", "PROVEN_ONLY", "REPORT_SYSTEM", "REPORT_TEXT_CHARS", "REPORT_USER", "REQUEST_CONDITIONS",
+    "REQUEST_POLICY", "RETRY_RULE", "SKIP_AFTER_CAP", "TOOL_DOC_CHARS", "UNDO_SYSTEM", "UNDO_USER", "VERIFY_SYSTEM",
+    "VERIFY_USER", "discovery_tools", "stated_today", "long_text", "scalar_values", "OnlinePolicyIntake",
+]

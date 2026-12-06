@@ -82,6 +82,11 @@ A component is **core** when it is on in a profile whose gain over the agent alo
 decision rule written before the run. The evidence belongs to the profile: no run measured one of its components alone.
 Every other component is **experimental**: a profile can turn it on, and it is not a recommended default.
 
+`polisys explain <profile>` shows the status of each component and of each profile key of the second table below that
+the profile turns on, so an experimental setting of a core component is seen. The status of each key is also in
+`runtime/registry.py` (`SETTING_STATUS`), and a test compares the two: change both together. The rows with no profile
+key are hooks that the host application builds itself; `explain` does not show them.
+
 Profiles with a held-out gain:
 
 | Profile | Components on | Held-out result (agent alone → with the profile) |
