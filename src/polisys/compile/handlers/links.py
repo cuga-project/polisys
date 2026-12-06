@@ -68,12 +68,6 @@ Do not link statements only because they mention the same field.
 Return {{"links": [{{"type": "exception_of|supersedes|source_of_truth", "src": "<id of A>", "dst": "<id of B>", "why": "..."}}]}}"""
 
 
-def _codes(doc: Document) -> List[str]:
-    """Document codes mentioned at the top of a document (its own code and codes of related documents)."""
-    head = " ".join([doc.title] + [s.text for s in doc.statements[:6]])
-    return list(dict.fromkeys(DOC_CODE.findall(head)))
-
-
 def _own_codes(doc: Document) -> set:
     """The document's own code: from an identity row ("Document | AP-SOP-04, version 3.2"), else its id."""
     for st in doc.statements[:8]:

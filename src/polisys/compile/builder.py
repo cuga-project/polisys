@@ -22,9 +22,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
-from polisys.compile.documents import LineSection as Section, split_policy  # noqa: F401 (re-exported)
+from polisys.compile.documents import LineSection as Section, split_policy  # also re-exported
 from polisys.llm import openai_json_model  # noqa: F401 (re-exported)
-from polisys.compile.validate.rule import check_rule as validate  # noqa: F401 (moved; re-exported)
+from polisys.compile.validate.rule import check_rule as validate  # moved; also re-exported
 from polisys.compile.handlers.tables import (  # noqa: F401 (moved; re-exported)
     ARROW,
     _props,
@@ -40,7 +40,6 @@ from polisys.compile.handlers.tables import (  # noqa: F401 (moved; re-exported)
 from polisys.checks.rules.rule_types import RULE_TYPES
 
 PROMPT_VERSION = "v2"
-HEADING = re.compile(r"^#{1,4}\s*\**\s*(\d+(?:\.\d+)*)\.?\s*(.*?)\**\s*$")
 
 
 def _clean(s: str) -> str:

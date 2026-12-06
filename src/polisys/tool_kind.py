@@ -48,9 +48,6 @@ def acts(tool: str) -> bool:
     return bool(words) and words[0] not in READ_FIRST
 
 
-_acts = acts  # the name the store gate used
-
-
 def case_of(args: Dict[str, Any]) -> str:
     """The case a call is about, as code can tell it: its identifying arguments (``*_id``, ``*_key``, ``*_number``) with
     their values, in name order; empty when the call names none. A rule that stops a call once (``block_once``) stops it once

@@ -44,7 +44,7 @@ from typing import (
 
 import yaml
 
-from polisys.runtime.setting_types import Count, Mode, _AtLeast  # noqa: F401 (Count: a name of this module before)
+from polisys.runtime.setting_types import Count, Mode, _AtLeast  # Count: also a name of this module before
 
 # The settings of a component are in the component's file, as ``Settings``. Here each one gets its name in the profile.
 from polisys.checks.decisions import Settings as Decisions
