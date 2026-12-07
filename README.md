@@ -88,7 +88,8 @@ agent = MyAgent(tools=tools + parts.tools, hooks=parts.hooks)   # parts.hooks fo
 ```
 
 `parts` also carries the system note, a `run` replacement for loop-style SOP control, and `usage()` and `records()` for cost
-and audit. With the CUGA agent pass `parts.hooks` to `CugaAgent(hooks=[...])`. For other hosts, and for what a host must
+and audit. A host that keeps its own trace of a run can read the audit lines as they are written:
+`parts.audit.add_listener(fn)` (`parts.audit` is `None` in a run with no policy). With the CUGA agent pass `parts.hooks` to `CugaAgent(hooks=[...])`. For other hosts, and for what a host must
 provide, read [docs/hooks.md](docs/hooks.md).
 
 If the harness can tell polisys what its hook registry offers, a profile that needs more than the harness has is refused at
