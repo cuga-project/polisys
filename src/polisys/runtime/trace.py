@@ -47,6 +47,10 @@ changed by any of them. ``PolicyTrace.summary()`` counts the failed calls in ``e
 The audit never changes a run. It reads records, it never changes them, and an error in it (a folder that cannot be
 written, a record it cannot read) is logged once and the run goes on. It never holds a key: the values of secret-looking
 environment variables and key-shaped strings are replaced. It never holds a prompt: evidence is cut to ``EVIDENCE_CHARS``.
+
+**A host can read the lines as they are written** (``AuditLog.add_listener``), for example to add each decision to its own
+trace of the run. A listener gets a copy of the line that the file gets, so it sees no key and no prompt either. polisys
+imports no tracing library: the host owns the listener.
 """
 
 from __future__ import annotations
@@ -405,6 +409,7 @@ class AuditLog:
         self._lock = threading.Lock()
         self._attached: set = set()
         self._warned: set = set()
+        self._listeners: List[Callable[[Dict[str, str]], None]] = []
         # Secrets of this process, longest first. Read once: a key does not change during a run.
         values = {v for k, v in os.environ.items() if _SECRET_NAME.search(k) and len(v) >= 8}
         self._secrets = sorted(values, key=len, reverse=True)
@@ -420,6 +425,12 @@ class AuditLog:
             logger.warning("policy audit: {}", message)
         except Exception:  # noqa: BLE001 - the log is not worth a failure either
             pass
+
+    def add_listener(self, fn: Callable[[Dict[str, str]], None]) -> None:
+        """``fn`` gets every line written from now on: a copy, in the thread of the decision. Decisions made in
+        several threads may reach it in another order than the file has: a line carries its ``time``.
+        Lines written before are in ``lines``. A listener that raises is warned about once and the run goes on."""
+        self._listeners.append(fn)
 
     def start(self) -> None:
         if self.path is None:
@@ -494,6 +505,13 @@ class AuditLog:
                 except OSError as exc:
                     self._warn("file", f"cannot write {self.path}: {exc}; the run goes on with no audit file")
                     self.path = None
+        # outside the lock: a listener may be slow, and one that reads ``lines`` must not wait for itself
+        for fn in list(self._listeners):
+            for line in lines:
+                try:
+                    fn(dict(line))
+                except Exception as exc:  # noqa: BLE001 - the audit never changes a run
+                    self._warn("listener", f"a listener of the audit failed ({type(exc).__name__}: {exc})")
 
     def record(self, component: str, owner: Any, rec: Any) -> None:
         """One decision. Never raises."""

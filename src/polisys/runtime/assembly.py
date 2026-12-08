@@ -129,6 +129,10 @@ class Assembly:
             raise self.fail(component, "its model is none")
         make = self.models.openrouter_json_model if openrouter else self.models.json_model
         model = make(name, **kwargs)
+        try:
+            model.component = component  # an observer of the model calls (``llm.observe_calls``) reads the owner here
+        except Exception:  # noqa: BLE001, S110 - a client that takes no attribute is observed with no owner
+            pass
         if self.trace is not None:
             model = self.trace.wrap_model(model, component)
         self.made.append((component, model))

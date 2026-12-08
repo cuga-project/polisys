@@ -616,3 +616,56 @@ def test_a_second_run_in_the_same_folder_replaces_the_first_audit(tmp_path):
         )
         parts.hooks[0].before_tool_call(TOOL, {"status": "closed"})
     assert len((tmp_path / "audit.jsonl").read_text().splitlines()) == 1
+
+
+def test_a_listener_gets_a_copy_of_each_line_in_the_order_of_the_file(tmp_path):
+    audit = AuditLog(tmp_path / "audit.jsonl", task="t1", package_version=VERSION)
+    audit.start()
+    audit.record("rules", None, {"hook": "before_tool_call", "tool": "early", "rule_id": "r0", "verdict": "allow"})
+    seen = []
+    audit.add_listener(seen.append)
+    audit.record("rules", None, {"hook": "before_tool_call", "tool": "send", "rule_id": "r1", "verdict": "deny"})
+    audit.failed_call("llm", "verifier", "verify_write", "TimeoutError: no answer")
+    written = [json.loads(x) for x in (tmp_path / "audit.jsonl").read_text().splitlines()]
+    assert seen == written[1:] == audit.lines[1:]  # the line written before the listener came is in ``lines`` only
+    assert [(x["component"], x["rule_id"], x["verdict"]) for x in seen] == [
+        ("rules", "r1", "deny"),
+        ("verifier", "model_call", "error"),
+    ]
+    assert set(seen[0]) == set(AUDIT_FIELDS)
+    seen[0]["verdict"] = "changed by the listener"
+    assert audit.lines[1]["verdict"] == "deny"
+
+
+def test_a_listener_sees_no_key(monkeypatch):
+    monkeypatch.setenv("SOME_API_KEY", "a-secret-value-123456")
+    audit = AuditLog(task="t1")
+    seen = []
+    audit.add_listener(seen.append)
+    audit.record("rules", None, {"rule_id": "r1", "verdict": "deny", "reason": "sent a-secret-value-123456 out"})
+    assert "a-secret-value-123456" not in json.dumps(seen) and REDACTED in json.dumps(seen)
+
+
+def test_a_listener_that_raises_does_not_stop_the_line_the_other_listeners_or_the_run(tmp_path):
+    audit = AuditLog(tmp_path / "audit.jsonl", task="t1")
+    audit.start()
+    seen = []
+
+    def broken(line):
+        raise RuntimeError("the host's trace is down")
+
+    audit.add_listener(broken)
+    audit.add_listener(seen.append)
+    for rule in ("r1", "r2"):
+        audit.record("rules", None, {"rule_id": rule, "verdict": "allow"})
+    assert [x["rule_id"] for x in seen] == ["r1", "r2"]
+    assert len((tmp_path / "audit.jsonl").read_text().splitlines()) == 2
+    assert "listener" in audit._warned
+
+
+def test_a_listener_may_read_the_lines_of_the_audit():
+    audit = AuditLog(task="t1")
+    counts = []
+    audit.add_listener(lambda line: counts.append(len(audit.lines)))
+    audit.record("rules", None, {"rule_id": "r1", "verdict": "allow"})
+    assert counts == [1]

@@ -91,6 +91,15 @@ agent = MyAgent(tools=tools + parts.tools, hooks=parts.hooks)   # parts.hooks fo
 and audit. With the CUGA agent pass `parts.hooks` to `CugaAgent(hooks=[...])`. For other hosts, and for what a host must
 provide, read [docs/hooks.md](docs/hooks.md).
 
+A host that keeps its own trace of a run (Langfuse, OpenTelemetry) can add the policy layer to it in two ways. polisys
+imports no tracing library; the host owns both functions.
+
+- `parts.audit.add_listener(fn)`: `fn` gets each audit line as it is written, a decision or a check that failed
+  (`parts.audit` is `None` in a run with no policy). A line holds no key and no prompt.
+- `polisys.llm.observe_calls(observer)`: the observer is told when a model call of the policy layer starts and how it
+  ended, with the component that owns the model, the prompt, the answer, the tokens and the time. It gets the whole prompt
+  and answer, which the audit never holds, so add one only where the host may keep them.
+
 If the harness can tell polisys what its hook registry offers, a profile that needs more than the harness has is refused at
 build time instead of running with a silent gap:
 
