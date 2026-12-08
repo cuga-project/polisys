@@ -91,6 +91,15 @@ def test_a_call_that_fails_is_told_with_its_error_and_raises_what_it_raised(monk
     assert model.usage["calls"] == 0
 
 
+def test_a_call_that_is_interrupted_is_told_as_a_failure_and_not_as_an_empty_answer(monkeypatch):
+    observer, _, ends = watch()
+    llm.observe_calls(observer)
+    monkeypatch.setattr(FakeOpenAI, "fail", KeyboardInterrupt())
+    with pytest.raises(KeyboardInterrupt):
+        llm.openai_json_model("m/small")("s", "u")
+    assert ends[0]["error"] == "KeyboardInterrupt: " and ends[0]["answer"] == ""
+
+
 def test_an_observer_that_raises_before_or_after_changes_neither_the_call_nor_the_other_observers():
     observer, starts, ends = watch()
 

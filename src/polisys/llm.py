@@ -37,7 +37,16 @@ def observe_calls(observer: Observer) -> Callable[[], None]:
     ``temperature`` and ``max_tokens``. It may return ``ended(end)``, which runs after the call, in the same thread:
     ``answer`` (the text, "" on a failure), ``error`` (``"<type>: <message>"``, or ``None``), ``input_tokens``,
     ``output_tokens`` and ``ms``. An observer never changes a call: one that raises is warned about once, and the call
-    goes on and returns or raises what it would have."""
+    goes on and returns or raises what it would have.
+
+    The trace of a run (``PolicyTrace.wrap_model``) records these calls too, but only of the models that the runtime
+    builds, with the texts cut, and for the trace file. An observer also sees a client that the host built itself, at
+    the time of the call, with the whole prompt and answer.
+
+    Two limits. Some calls run in a worker thread of polisys (the extraction calls of the intake, for example), so the
+    observer may run where the context variables of the host are not set. And the observer is one for the process and
+    ``start`` names no run or task: with more than one policy run in a process the host cannot tell which run a call
+    belongs to."""
     _observers.append(observer)
 
     def stop() -> None:
@@ -136,7 +145,7 @@ def openai_json_model(
         t = time.monotonic()
         try:
             return ask(system, user, end)
-        except Exception as exc:
+        except BaseException as exc:  # an interrupted call is no call that answered with nothing
             end["error"] = f"{type(exc).__name__}: {exc}"
             raise
         finally:

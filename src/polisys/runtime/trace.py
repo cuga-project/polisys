@@ -427,7 +427,8 @@ class AuditLog:
             pass
 
     def add_listener(self, fn: Callable[[Dict[str, str]], None]) -> None:
-        """``fn`` gets every line written from now on: a copy, in the order of the file, in the thread of the decision.
+        """``fn`` gets every line written from now on: a copy, in the thread of the decision. Decisions made in
+        several threads may reach it in another order than the file has: a line carries its ``time``.
         Lines written before are in ``lines``. A listener that raises is warned about once and the run goes on."""
         self._listeners.append(fn)
 
