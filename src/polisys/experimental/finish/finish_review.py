@@ -9,7 +9,7 @@ match), so the review cannot undo a skip the agent made for a stated reason.
 An answer with neither ``complete`` nor ``missing`` (empty, cut off, not JSON) or a failed model call gets one retry; after
 a second such answer the review gives no follow-up.
 
-Five options, each off by default (with all off, the prompts and the filter are unchanged):
+Six options, each off by default (with all off, the prompts and the filter are unchanged):
 
 | Option | What it changes |
 |---|---|
@@ -17,7 +17,8 @@ Five options, each off by default (with all off, the prompts and the filter are 
 | ``bind_quote`` | each item also copies the words of its request sentence that name the thing the item is about; code drops an item whose words are not in its sentence |
 | ``minimal_fix`` | the follow-up asks for the smallest change, with no new record and no further message unless the request asks |
 | ``check_values`` | the model also lists a write whose value differs from the value the request states in its own words; with ``allowed_values`` it sees, for each argument a write of the run passed, the values the tool accepts (a list) or the argument's description (a text) |
-| ``offered_steps`` | the model also lists a step the final reply itself leaves undone or offers to the user (for runs where the agent must not ask the user); code keeps it only with a copied reply sentence of 4+ words |"""
+| ``offered_steps`` | the model also lists a step the final reply itself leaves undone or offers to the user (for runs where the agent must not ask the user); code keeps it only with a copied reply sentence of 4+ words |
+| ``policy_quotes`` | code also keeps an item whose copied sentence (4+ words) is in the company policy given by ``policy_fn`` (the prompt is unchanged) |"""
 from __future__ import annotations
 
 import json
@@ -101,7 +102,8 @@ class FinishReviewHooks(AgentHooks):
                  audit: Optional[Callable[[Dict[str, Any]], None]] = None, policy_fn: Optional[Callable[[], str]] = None,
                  keep_skips: bool = False, narrow: bool = False, show_data: bool = False, bind_quote: bool = False,
                  minimal_fix: bool = False, check_values: bool = False, offered_steps: bool = False,
-                 allowed_values: Optional[Callable[[str], Dict[str, Any]]] = None, data_chars: int = 60000):
+                 allowed_values: Optional[Callable[[str], Dict[str, Any]]] = None, data_chars: int = 60000,
+                 policy_quotes: bool = False):
         self.request, self.model, self.is_write, self.audit = request or "", model, is_write, audit
         self.policy_fn = policy_fn  # the company policy shown to the agent (rules in force, rules not to follow)
         self.actions: List[str] = []
@@ -113,6 +115,7 @@ class FinishReviewHooks(AgentHooks):
         self.minimal_fix = minimal_fix  # the follow-up asks for the smallest change
         self.check_values = check_values  # also: a write whose value differs from the one the request states
         self.offered_steps = offered_steps  # also: a step the final reply leaves undone or offers to the user
+        self.policy_quotes = policy_quotes  # also keep an item whose quote is a sentence of the listed company policy
         # for check_values: tool name -> {argument: the list of values the tool accepts, or the argument's description}
         self.allowed_values = allowed_values
         # budget of the log under show_data: the oldest read results are cut first. Not a hard limit: writes are never
@@ -235,6 +238,7 @@ class FinishReviewHooks(AgentHooks):
             return None
         req, kept, dropped = _norm(self.request), [], []
         reply, unbound = _norm(answer), 0
+        pol = _norm(policy) if self.policy_quotes else ""
         listed = data.get("missing") or []
         for m in listed:
             if isinstance(m, dict):
@@ -242,7 +246,7 @@ class FinishReviewHooks(AgentHooks):
                 if self.keep_skips and str(m.get("record") or "").strip() in skips:
                     dropped.append(str(m.get("record")).strip())
                     continue
-                if len(q.split()) >= 4 and q in req:
+                if len(q.split()) >= 4 and (q in req or (pol and q in pol)):
                     if self.bind_quote and not _words_in(m.get("request_words"), q):
                         unbound += 1
                         continue
@@ -252,7 +256,8 @@ class FinishReviewHooks(AgentHooks):
                     if len(r.split()) >= 4 and r in reply:
                         kept.append(f"{m.get('item')} (your reply: \"{m.get('reply_sentence')}\")")
         extra: Dict[str, Any] = {}
-        options = [n for n in ("show_data", "bind_quote", "minimal_fix", "check_values", "offered_steps") if getattr(self, n)]
+        options = [n for n in ("show_data", "bind_quote", "minimal_fix", "check_values", "offered_steps", "policy_quotes")
+                   if getattr(self, n)]
         if options:  # the audit record keeps its old shape when no option is on
             extra = {"options": options, "dropped_unbound": unbound}
         self._log(event="finish_review", listed=len(listed), kept=len(kept), items=kept, dropped_skips=dropped, **extra)

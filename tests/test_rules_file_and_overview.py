@@ -243,3 +243,14 @@ def test_a_valid_first_review_answer_is_not_retried():
     assert h.before_reply("Done.") is None and len(calls) == 1
     assert audit == [{"event": "finish_review", "listed": 0, "kept": 0}]
 
+
+def test_policy_quotes_keeps_an_item_quoted_from_the_company_policy_only_when_on():
+    policy = "Log every renewal email in the contract tracker on the same day."
+    answer = json.dumps({"complete": False, "missing": [
+        {"request_sentence": "Log every renewal email in the contract tracker", "item": "the emails were not logged"}]})
+    h, _, audit = _scripted([answer], policy_fn=lambda: policy)
+    assert h.before_reply("Done.") is None  # off: the quote is not in the request
+    assert "options" not in audit[-1]
+    h, _, audit = _scripted([answer], policy_fn=lambda: policy, policy_quotes=True)
+    assert "the emails were not logged" in h.before_reply("Done.")
+    assert audit[-1]["options"] == ["policy_quotes"]
