@@ -6,6 +6,8 @@ as one follow-up turn; the agent is told not to repeat or undo a write that succ
 With ``keep_skips``: the records the agent marked ``skip`` in record_decisions (latest row per record) are listed for the
 model, each item must name the record it is about, and code drops an item whose record id is a skipped record (exact
 match), so the review cannot undo a skip the agent made for a stated reason.
+An answer with neither ``complete`` nor ``missing`` (empty, cut off, not JSON) or a failed model call gets one retry; after
+a second such answer the review gives no follow-up.
 
 Five options, each off by default (with all off, the prompts and the filter are unchanged):
 
@@ -216,10 +218,17 @@ class FinishReviewHooks(AgentHooks):
             if skips:
                 user += "\n\nRecords the agent skipped, with its reasons (a skip with a stated reason is not missing):\n" + \
                         "\n".join(f"- {k}: {v}" for k, v in list(skips.items())[:60])
-        try:
-            data = parse_json(self.model(system, user))
-        except Exception as e:  # never break the run
-            self._log(event="finish_review_error", error=str(e)[:300])
+        data = None
+        for attempt in range(2):  # an empty, cut-off or failed answer gets one retry
+            try:
+                data = parse_json(self.model(system, user))
+                if isinstance(data, dict) and ("complete" in data or "missing" in data):
+                    break
+                self._log(event="finish_review_empty", attempt=attempt)
+                data = None
+            except Exception as e:  # never break the run
+                self._log(event="finish_review_error", error=str(e)[:300], attempt=attempt)
+        if not isinstance(data, dict):
             return None
         if data.get("complete"):
             self._log(event="finish_review", listed=0, kept=0)
