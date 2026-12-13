@@ -90,6 +90,11 @@ def test_count_average_and_total_are_reads_for_the_store_gate_and_the_write_chec
     assert acts(name) is False and is_write_tool(name) is False
 
 
+@pytest.mark.parametrize("name", ["calc", "calculate_days_between", "compute_invoice_sum", "math__calc"])
+def test_a_calculator_is_a_read_for_the_store_gate_and_the_write_check(name):
+    assert acts(name) is False and is_write_tool(name) is False
+
+
 def test_one_list_of_read_verbs_serves_the_store_gate_and_the_rules():
     assert READ_VERBS is READ_FIRST
     assert {"count", "average", "total", "download", "export"} <= READ_FIRST
