@@ -282,6 +282,7 @@ def _every_setting_has_a_reader(a: Assembly) -> None:
             "sources.data with sources.listing",
         ),
         ("authority.supersedes", cfg.authority.supersedes, data, "sources.data"),
+        ("authority.listing_authority", cfg.authority.listing_authority, data, "sources.data"),
         ("checkers.compile", bool(checkers.compile), data, "sources.data"),
         ("checkers.detector", bool(checkers.detector), data, "sources.data"),
         ("checkers.guard_code", checkers.guard_code != "off", data, "sources.data"),
