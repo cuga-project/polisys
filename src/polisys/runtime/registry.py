@@ -82,6 +82,7 @@ SETTING_STATUS: Dict[str, str] = {
     "checkers.verifier.proven_only": "experimental",
     "checkers.unasked_report": "experimental",
     "checkers.own_message_undo": "experimental",
+    "authority.listing_authority": "experimental",
     "sources.data_map": "experimental",
     "organizers.decision_table": "experimental",
     "notes.read_first": "experimental",

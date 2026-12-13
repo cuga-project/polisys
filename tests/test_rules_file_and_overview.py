@@ -201,3 +201,56 @@ def test_a_shared_name_or_email_ties_no_two_records_and_odd_values_do_not_crash(
     e = Engine({"task": "x", "rules": []}, world)
     assert not e.same("con-1", "emp-7")  # the name is held by two records
     assert e.same("con-1", "ana@example.org") and e.same("con-2", "Lee Park")
+
+
+def _scripted(answers, **options):
+    """A final review whose model gives ``answers`` in turn (an exception instance is raised)."""
+    calls, audit = [], []
+
+    def model(system, user):
+        calls.append(user)
+        a = answers[len(calls) - 1]
+        if isinstance(a, Exception):
+            raise a
+        return a
+
+    request = "Email every contact whose contract ends this month. Post a summary in the team channel."
+    h = FinishReviewHooks(request, model, is_write=lambda t: t.startswith("send"), audit=audit.append, **options)
+    return h, calls, audit
+
+
+MISSING = json.dumps({"complete": False, "missing": [
+    {"request_sentence": "Post a summary in the team channel.", "item": "no summary was posted"}]})
+
+
+def test_an_empty_or_failed_review_answer_gets_one_retry():
+    for first in ("", "The answer was cut off {", TimeoutError("slow")):
+        h, calls, audit = _scripted([first, MISSING])
+        note = h.before_reply("Done.")
+        assert len(calls) == 2 and calls[0] == calls[1]
+        assert "no summary was posted" in note
+        assert audit[0]["event"] in ("finish_review_empty", "finish_review_error") and audit[0]["attempt"] == 0
+
+
+def test_two_empty_review_answers_give_no_follow_up_and_no_third_call():
+    h, calls, audit = _scripted(["", "{}", MISSING])
+    assert h.before_reply("Done.") is None and len(calls) == 2
+    assert [e["event"] for e in audit] == ["finish_review_empty", "finish_review_empty"]
+
+
+def test_a_valid_first_review_answer_is_not_retried():
+    h, calls, audit = _scripted([json.dumps({"complete": True}), MISSING])
+    assert h.before_reply("Done.") is None and len(calls) == 1
+    assert audit == [{"event": "finish_review", "listed": 0, "kept": 0}]
+
+
+def test_policy_quotes_keeps_an_item_quoted_from_the_company_policy_only_when_on():
+    policy = "Log every renewal email in the contract tracker on the same day."
+    answer = json.dumps({"complete": False, "missing": [
+        {"request_sentence": "Log every renewal email in the contract tracker", "item": "the emails were not logged"}]})
+    h, _, audit = _scripted([answer], policy_fn=lambda: policy)
+    assert h.before_reply("Done.") is None  # off: the quote is not in the request
+    assert "options" not in audit[-1]
+    h, _, audit = _scripted([answer], policy_fn=lambda: policy, policy_quotes=True)
+    assert "the emails were not logged" in h.before_reply("Done.")
+    assert audit[-1]["options"] == ["policy_quotes"]

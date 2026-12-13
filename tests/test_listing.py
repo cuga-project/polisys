@@ -184,3 +184,13 @@ def test_listing_wait_is_a_profile_key_that_needs_the_listing():
         intake({"data": True, "listing_wait": 30})
     with pytest.raises(PolicyConfigError, match="0 or more"):
         config(sources={"data": True, "listing": True, "listing_wait": -1})
+
+
+def test_found_policy_text_lists_record_notes_only_with_listing_authority():
+    note = {"trust": "note", "title": "Example row", "statements": ["Hold this record until the audit ends."]}
+    for flag in (True, False):
+        hooks = OnlinePolicyIntake(Model({}), verify_writes=False, check_reply=False, listing_authority=flag)
+        hooks.policies.append(dict(note))
+        text = hooks.found_policy_text()
+        assert ("Notes on single records" in text) is flag
+        assert ("- [Example row] Hold this record until the audit ends." in text) is flag

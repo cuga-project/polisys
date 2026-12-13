@@ -12,7 +12,7 @@ from polisys.compile.handlers.tables import table_rules
 from polisys.package.model import Document, Section, Statement, StatementType, Trust
 from polisys.sources.intake.prompts import (
     EXTRACT_SYSTEM, EXTRACT_USER, EXTRACT_USER_SUPERSEDES, MAX_BATCH_CHARS, MAX_KNOWN_RULES, MAX_RECORD_CHARS,
-    _TYPE_VALUES, _json, _norm_statements, _norm_text, _row_statements,
+    _TYPE_VALUES, _json, _norm_statements, _norm_text, _row_statements, with_authority,
 )
 
 
@@ -58,7 +58,13 @@ class _FoundRules:
         """The trusted rules found so far and still in force, as the numbered list the brief shows, under one heading
         line; "" when none is found yet. For a host that gives its own checks the same policy text."""
         found = self._statements(True)
-        return ("Company policies found in the data:\n" + self._fmt(found)) if found else ""
+        text = ("Company policies found in the data:\n" + self._fmt(found)) if found else ""
+        if getattr(self, "listing_authority", False):  # notes on single records are data, but the checks read them too
+            notes = [f"- [{p.get('title')}] {s}" for p in self.policies if p.get("trust") == "note"
+                     for s in p.get("statements") or []][:30]
+            if notes:
+                text = (text + "\n\nNotes on single records (each applies to its own record):\n" + "\n".join(notes)).strip()
+        return text
 
     def _current_rules(self) -> List[Dict[str, Any]]:
         """Trusted statements not replaced so far, with their source (shown to the extraction call as K1, K2, ...)."""
@@ -137,6 +143,33 @@ class _FoundRules:
                 for s in own:
                     self._mark_replaced(s, "its own record says it is archived or no longer in effect")
 
+    @staticmethod
+    def _authority(policies: List[Any]) -> None:
+        """Listing authority (profile.Authority.listing_authority), code on the fields the extraction gave. A record note
+        is data about its record (trust ``note``: shown apart, replaces nothing). A proposal that nobody decided
+        (``suggestion_only``) is untrusted and replaces nothing, unless the record is a company policy. An outside sender
+        that a company policy names for the process is trusted. An outside party's restriction on its own content keeps
+        the model's own label (trusting it by code lost more tasks than it gained in a replay). A staff message that
+        changes a written rule is not marked: doing so demoted correct updates in a replay. Unknown or missing fields
+        leave the record as the model labelled it."""
+        replace_keys = ("replaces_known", "replaces_records", "replaced_by_known")
+        for p in policies:
+            if not isinstance(p, dict):
+                continue
+            src = str(p.get("source") or "")
+            if src == "record_note":
+                p["trust"], p["trust_reason"] = "note", "a note on one record: data about that record"
+                for k in replace_keys:
+                    p[k] = []
+                p["archived"] = False
+            elif p.get("suggestion_only") is True and src != "company_policy":
+                p["trust"], p["trust_reason"] = "untrusted", "a suggestion or proposal, not a rule in force"
+                for k in replace_keys:
+                    p[k] = []
+            elif src == "outside_message" and p.get("named_by_policy") is True:
+                p["trust"] = "trusted"
+                p["trust_reason"] = "a sender that a company policy names for this process"
+
     def _note_unclear(self, by: str, target: str) -> None:
         """A replacement that names no statement of a record with several rules: nothing is marked (the unknown path)."""
         self.records.append(
@@ -164,11 +197,16 @@ class _FoundRules:
             )
         else:
             prompt = EXTRACT_USER.format(request=self.request, tool=tool, records=body, types=types)
+        authority = getattr(self, "listing_authority", False) and tool != "user_request"
+        if authority:
+            prompt = with_authority(prompt)
         data = _json(self.model(EXTRACT_SYSTEM, prompt))
         if tool == "user_request" and getattr(self, "request_trusted", False):
             for p in data.get("policies") or []:
                 if isinstance(p, dict):
                     p["trust"], p["trust_reason"] = "trusted", "the user's own request"
+        if authority:
+            self._authority(data.get("policies") or [])
         out = {
             "tool": tool,
             "n_records": len(records),

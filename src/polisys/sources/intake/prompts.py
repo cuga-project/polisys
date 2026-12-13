@@ -115,6 +115,41 @@ Return {{"policies": [{{"record": <number>,
  "archived": <true if the record itself says its rules are no longer in effect>}}]}}
 Use empty lists when nothing is replaced. List only records that state rules; return {{"policies": []}} if none do."""
 MAX_KNOWN_RULES = 60
+
+# Listing authority (profile.Authority.listing_authority): appended to the extraction prompt; code reads the extra fields
+# in found_rules._authority.
+AUTHORITY_NOTE = """
+Also say where each policy record's rules come from:
+- "source": "company_policy" (a policy, procedure, handbook, rule sheet or form of the company, or the user's request) |
+  "staff_message" (an email or message from one person inside the company) | "record_note" (a note, description,
+  status or comment field of one business record, such as a lead, contact, account, ticket, row or review, about that
+  record) | "outside_message" (a message from a sender outside the company).
+- "restricts_only": true when every rule of the record only narrows what may be done (do not share, do not forward,
+  do not contact, hold, embargo, exclude), false otherwise.
+- "named_by_policy": true when a company policy in these records or in the rules found so far names this sender as the
+  party for this process (for example the company's own adviser for it), false otherwise.
+- "suggestion_only": true when the record only proposes, suggests or asks for opinions about a change (for example "could we
+  consider...", "proposal:", "would it make sense to..."), and no record says the change was decided or is in
+  effect; false when it states a rule in force.
+A record_note does not replace a company_policy rule: leave its replace fields empty.
+When the request asks for the latest guidelines on a topic, a newer guideline record on that topic replaces every
+statement of an older one about the same points (its scope, windows and exclusions too)."""
+AUTHORITY_FIELDS = (' "source": "company_policy|staff_message|record_note|outside_message", "restricts_only": <true|false>,\n'
+                    ' "named_by_policy": <true|false>, "suggestion_only": <true|false>,\n')
+
+
+def with_authority(prompt: str) -> str:
+    """The extraction prompt with the listing-authority fields in its answer schema (after the last copy of the
+    ``supersedes`` field, which follows the records) and the note at the end."""
+    anchor = ' "supersedes": "older guidance this replaces, or empty"'
+    head, sep, tail = prompt.rpartition(anchor)
+    if sep:
+        comma = tail.startswith(",")
+        fields = AUTHORITY_FIELDS.rstrip(",\n")
+        prompt = head + sep + ",\n" + fields + ("," + tail[1:] if comma else tail)
+    return prompt + "\n" + AUTHORITY_NOTE
+
+
 OWN_TEXT_CHARS = 40  # a written string this long, found again in a read record, marks the record as the agent's own
 
 

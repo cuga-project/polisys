@@ -8,7 +8,8 @@ Two questions use this list, and they differ in one detail:
   verb. The procedure store's own tools (``policy__*``) do not act.
 
 Both read the same verbs, so a tool that one of them treats as a read is a read for the other, except for the way the name
-is read. ``count``, ``average`` and ``total`` are reads (a tool named ``count_incidents`` changes nothing).
+is read. ``count``, ``average`` and ``total`` are reads (a tool named ``count_incidents`` changes nothing), and so are ``calc``,
+``calculate`` and ``compute`` (a calculator tool changes nothing).
 """
 
 from __future__ import annotations
@@ -20,6 +21,9 @@ from typing import Any, Dict, List
 ID_ARG = re.compile(r"(?i:(^|_)(id|key|number))$|[a-z](?:Id|Key|Number)$")
 
 READ_FIRST = {
+    "calc",  # a calculator changes nothing; without these, a check of writes ran on calculator code
+    "calculate",
+    "compute",
     "get",
     "find",
     "list",
